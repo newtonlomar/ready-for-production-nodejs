@@ -8,5 +8,6 @@ describe('tenant RLS migration', () => {
   it('forces row security and scopes policies to transaction context', () => {
     expect(migration).toContain('FORCE ROW LEVEL SECURITY');
     expect(migration).toContain("current_setting('app.tenant_id', true)");
+    expect(migration).toContain('NOBYPASSRLS');
   });
 });
