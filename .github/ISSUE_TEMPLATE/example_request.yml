@@ -1,0 +1,10 @@
+name: Example request
+description: Propose a production Node.js pattern worth teaching.
+labels: [example]
+body:
+  - type: textarea
+    attributes:
+      label: Pattern and learning goal
+      description: Explain the problem, a minimal example boundary, and its security/testing concerns.
+    validations:
+      required: true
