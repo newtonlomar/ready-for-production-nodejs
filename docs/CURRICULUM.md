@@ -6,7 +6,7 @@ The repository grows as a sequence of small, production-minded applications. Eve
 | --------------------- | ----------------------------------------------------------- | ----------- |
 | `01-rest-api`         | Express, validation, structured logs, safe HTTP defaults    | In progress |
 | `02-postgres`         | migrations, transactions, pooling, query plans, focused RLS | In progress |
-| `03-redis`            | cache-aside, rate limiting, idempotency                     | Planned     |
+| `03-redis`            | cache-aside, rate limiting, idempotency                     | In progress |
 | `04-auth`             | sessions/JWT, password handling, authorization              | Planned     |
 | `05-background-jobs`  | queues, retries, outbox pattern                             | Planned     |
 | `06-realtime`         | WebSockets and server-sent events                           | Planned     |
