@@ -16,4 +16,6 @@ Use `DATABASE_URL=postgres://cookbook:...@localhost:5432/cookbook`; Docker Compo
 
 This example will use Row-Level Security only where tenant isolation benefits from database enforcement: a tenant-scoped `projects` table, a member reading their tenant’s rows, and an administrator cross-tenant reporting role. It will explicitly demonstrate role setup, `FORCE ROW LEVEL SECURITY`, transaction-scoped tenant context, and tests that prove isolation. RLS complements application authorization; it does not replace it.
 
+The executable migration is [001_tenant_rls.sql](migrations/001_tenant_rls.sql). Application code must set `SET LOCAL app.tenant_id = '...'` inside every transaction before touching `projects`; `SET LOCAL` prevents tenant context from leaking across pooled connections.
+
 Further reading: [TypeORM migrations](https://typeorm.io/docs/advanced-topics/migrations/), [PostgreSQL transactions](https://www.postgresql.org/docs/current/tutorial-transactions.html), and [OWASP database security](https://cheatsheetseries.owasp.org/cheatsheets/Database_Security_Cheat_Sheet.html).
