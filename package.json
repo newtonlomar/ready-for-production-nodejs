@@ -1,68 +1,35 @@
 {
-  "private": true,
-  "type": "module",
   "name": "ready-for-production-nodejs",
-  "version": "1.0.0",
-  "description": "## Made with Typescript, Postgres, Redis and some other ingredients",
-  "main": "index.js",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Docker-first, security-minded Node.js architecture cookbook.",
+  "type": "module",
+  "packageManager": "npm@11.19.1",
+  "engines": {
+    "node": ">=24.20.0 <25",
+    "npm": ">=11.6.1 <12"
+  },
+  "workspaces": [
+    "examples/*"
+  ],
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc-watch --onSuccess \"node ./dist/server.js\"",
+    "build": "npm run build --workspaces --if-present",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
+    "dev:api": "npm run dev --workspace=@production-nodejs/rest-api",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "postinstall": "npm run build",
-    "start": "NODE_ENV=production npx pm2 start pm2.yaml",
-    "test": "jest --coverage --verbose"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "jest": {
-    "verbose": true,
-    "transform": {
-      "^.+\\.(js|jsx|ts|tsx|mjs)$": "babel-jest"
-    },
-    "transformIgnorePatterns": [
-      "/node_modules/(?!axios, getPlaces).+\\.js$"
-    ],
-    "testRegex": "(/__tests__/.*|(\\.|/)(test|spec))\\.(jsx?|tsx?)$",
-    "moduleFileExtensions": [
-      "ts",
-      "tsx",
-      "js",
-      "jsx",
-      "json",
-      "node"
-    ],
-    "preset": "ts-jest",
-    "testEnvironment": "node"
-  },
-  "dependencies": {
-    "@types/compression": "^1.8.1",
-    "@types/cors": "^2.8.19",
-    "@types/dotenv": "^8.2.3",
-    "@types/express": "^5.0.3",
-    "@types/node": "^24.2.0",
-    "@types/supertest": "^6.0.3",
-    "@types/swagger-ui-express": "^4.1.8",
-    "compression": "^1.8.1",
-    "cors": "^2.8.5",
-    "dotenv": "^17.2.1",
-    "express": "^5.1.0",
-    "pm2": "^6.0.10",
-    "supertest": "^7.1.4",
-    "swagger-ui-express": "^5.0.1",
-    "tsc-watch": "^7.1.1",
-    "typescript": "^5.9.2"
+    "lint": "eslint .",
+    "start:api": "npm run start --workspace=@production-nodejs/rest-api",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "audit:prod": "npm audit --omit=dev --audit-level=low"
   },
   "devDependencies": {
-    "@babel/core": "^7.28.3",
-    "@babel/preset-env": "^7.28.3",
-    "@babel/preset-typescript": "^7.27.1",
-    "@types/jest": "^30.0.0",
-    "babel-jest": "^30.0.5",
-    "jest": "^30.0.5",
-    "prettier": "^3.6.2",
-    "ts-jest": "^29.4.1"
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.4.0",
+    "eslint": "10.9.1",
+    "prettier": "3.9.6",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.68.0"
   }
 }
