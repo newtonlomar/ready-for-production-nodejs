@@ -41,3 +41,5 @@ Visit `http://localhost:3000/health` once the first example is running. `docker 
 See [the security policy](SECURITY.md) and [working decisions](docs/DECISIONS.md) for the reasoning. For the first runnable application, start with [01 — REST API](examples/01-rest-api/README.md).
 
 The shared [testing guide](docs/TESTING.md) explains how examples choose unit, integration, contract, and end-to-end coverage.
+
+See the [architecture map](docs/ARCHITECTURE.md) for how the examples fit together.
