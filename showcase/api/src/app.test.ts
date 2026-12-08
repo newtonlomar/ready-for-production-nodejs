@@ -1,0 +1,112 @@
+import { describe, expect, it } from '@jest/globals';
+import { apiErrorSchema, gateResponseSchema, ticketResponseSchema } from '@rfp-park/shared';
+import request from 'supertest';
+import { createApp } from './app.js';
+import { loadConfig } from './config.js';
+
+const app = createApp(
+  loadConfig({ CORS_ORIGINS: 'https://app.example.test', LOG_LEVEL: 'silent', NODE_ENV: 'test' })
+);
+
+describe('park API', () => {
+  it('reports a health status', async () => {
+    await request(app).get('/health').expect(200).expect({ status: 'ok' });
+  });
+
+  it('describes the gate with the headers the API itself sent', async () => {
+    const response = await request(app).get('/api/v1/gate').expect(200);
+    const gate = gateResponseSchema.parse(response.body);
+    expect(gate.protocol).toBe('http');
+    expect(gate.tlsVersion).toBeNull();
+    expect(gate.httpVersion).toBe('1.1');
+    expect(gate.headers['x-content-type-options']).toBe('nosniff');
+    expect(gate.headers['content-security-policy']).toContain("default-src 'self'");
+  });
+
+  it('honors the proxy protocol only from a trusted proxy', async () => {
+    const response = await request(app).get('/api/v1/gate').set('X-Forwarded-Proto', 'https');
+    expect(response.body.protocol).toBe('https');
+    const untrusted = createApp(loadConfig({ LOG_LEVEL: 'silent', TRUST_PROXY: 'false' }));
+    const direct = await request(untrusted).get('/api/v1/gate').set('X-Forwarded-Proto', 'https');
+    expect(direct.body.protocol).toBe('http');
+  });
+
+  it('never reflects request headers', async () => {
+    const response = await request(app)
+      .get('/api/v1/gate')
+      .set('X-Frame-Options', 'EVIL')
+      .set('Content-Security-Policy', 'evil')
+      .set('Cookie', 'session=secret')
+      .set('Authorization', 'Bearer secret')
+      .expect(200);
+    const text = JSON.stringify(response.body).toLowerCase();
+    expect(text).not.toContain('evil');
+    expect(text).not.toContain('secret');
+    expect(response.body.headers['x-frame-options']).toBe('SAMEORIGIN');
+  });
+
+  it('issues a ticket', async () => {
+    const response = await request(app)
+      .post('/api/v1/tickets')
+      .send({ visitorName: '  João ', rideCount: 3 })
+      .expect(201);
+    const ticket = ticketResponseSchema.parse(response.body);
+    expect(ticket).toMatchObject({ visitorName: 'João', rideCount: 3 });
+    expect(response.headers.location).toBe(`/api/v1/tickets/${ticket.id}`);
+  });
+
+  it('refuses an invalid ticket with error details', async () => {
+    const response = await request(app)
+      .post('/api/v1/tickets')
+      .send({ visitorName: '<script>', rideCount: 99 })
+      .expect(400);
+    const body = apiErrorSchema.parse(response.body);
+    expect(body.error.code).toBe('VALIDATION_ERROR');
+    expect(body.error.details?.map((detail) => detail.path).sort()).toEqual([
+      'rideCount',
+      'visitorName',
+    ]);
+  });
+
+  it('refuses a missing body and malformed JSON', async () => {
+    await request(app).post('/api/v1/tickets').expect(400);
+    const response = await request(app)
+      .post('/api/v1/tickets')
+      .set('Content-Type', 'application/json')
+      .send('{nope')
+      .expect(400);
+    expect(apiErrorSchema.parse(response.body).error.code).toBe('INVALID_JSON');
+  });
+
+  it('rejects bodies larger than 16kb with 413', async () => {
+    const response = await request(app)
+      .post('/api/v1/tickets')
+      .send({ visitorName: 'Ana', rideCount: 1, padding: 'x'.repeat(17 * 1024) })
+      .expect(413);
+    expect(apiErrorSchema.parse(response.body).error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
+  it('returns a stable 404 for unknown routes', async () => {
+    const response = await request(app).get('/nope').expect(404);
+    expect(apiErrorSchema.parse(response.body).error.code).toBe('NOT_FOUND');
+  });
+
+  it('adds Server-Timing on success and error responses', async () => {
+    for (const path of ['/health', '/nope']) {
+      const response = await request(app).get(path);
+      expect(response.headers['server-timing']).toMatch(/^app;dur=\d+(\.\d+)?$/);
+    }
+  });
+
+  it('echoes a fresh X-Request-Id and ignores a client-supplied one', async () => {
+    const response = await request(app).get('/health').set('X-Request-Id', 'attacker-supplied-id');
+    expect(response.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('only allows configured CORS origins', async () => {
+    const allowed = await request(app).get('/health').set('Origin', 'https://app.example.test');
+    expect(allowed.headers['access-control-allow-origin']).toBe('https://app.example.test');
+    const denied = await request(app).get('/health').set('Origin', 'https://untrusted.example');
+    expect(denied.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});
