@@ -6,7 +6,7 @@ Você roda os comandos na VM, cola a saída aqui, e o Claude confere e manda o p
 você confirmar por escrito.
 
 **Destino:** K3s (1 nó) na sua VM, com o Caddy do host fazendo HTTPS para `ready-for-production.newtonlomar.com.br` e
-encaminhando para `127.0.0.1:30080`. As imagens vêm do GHCR (`ghcr.io/newtonlomar/rfp-park-{api,worker,web}`).
+encaminhando para `127.0.0.1:30080`. As imagens vêm do GHCR (`ghcr.io/newtonlomar/rfp-park-{api,worker,web}`) e são multi-arquitetura (`linux/amd64` e `linux/arm64`), então funcionam em VM x86_64 e aarch64 (Oracle Ampere); outras arquiteturas: pare e avise.
 
 ## Fluxo
 
