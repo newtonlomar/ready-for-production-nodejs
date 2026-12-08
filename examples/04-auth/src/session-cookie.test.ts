@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import { sessionCookie } from './session-cookie.js';
 describe('sessionCookie', () => {
   it('sets browser session protections', () =>
