@@ -30,9 +30,10 @@ suite('migrations (PostgreSQL)', () => {
         '002_mascot_locker.sql',
         '003_popcorn_leaderboard.sql',
         '004_wristbands.sql',
+        '005_purge_old_lockers.sql',
       ]);
       const { rows } = await admin.query('SELECT count(*)::int AS n FROM schema_migrations');
-      expect(rows[0].n).toBe(5);
+      expect(rows[0].n).toBe(6);
     } finally {
       await admin.end();
     }
@@ -52,6 +53,8 @@ suite('migrations (PostgreSQL)', () => {
       // owner_aggregate is scoped to the migrating role only: it never applies to park_api
       expect(policy.rows).toEqual([
         { polname: 'owner_aggregate', everyone: false },
+        { polname: 'owner_purge_delete', everyone: false },
+        { polname: 'owner_purge_select', everyone: false },
         { polname: 'visitor_isolation', everyone: true },
       ]);
       const role = await admin.query(
