@@ -410,6 +410,7 @@ export const ptBR: Messages = {
     },
     turnstile: {
       push: 'Empurrar a catraca',
+      hint: 'Clique várias vezes, bem rápido: são {limit} passagens a cada {window} segundos, e o próximo empurrão leva um 429.',
       lamps: 'Passagens restantes nesta janela',
       headersTitle: 'Cabeçalhos da resposta ao vivo',
       noHeaders: 'Empurre a catraca para vê-los.',

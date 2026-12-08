@@ -87,7 +87,19 @@ export function createTurnstile(): StationModule {
       const resetChip = h('li', { class: 'chip-check' }, copy.seenReset);
 
       container.append(
-        h('div', { class: 'turnstile-stage' }, push, lampList, lampText),
+        h(
+          'div',
+          { class: 'turnstile-stage' },
+          push,
+          h(
+            'p',
+            { class: 'turnstile-hint' },
+            icon('flag', 16),
+            format(copy.hint, { limit: TURNSTILE_LIMIT, window: TURNSTILE_WINDOW_SECONDS })
+          ),
+          lampList,
+          lampText
+        ),
         h('ul', { class: 'check-chips' }, blockedChip, resetChip),
         message,
         h('div', { class: 'block' }, h('h4', {}, copy.headersTitle), headerTable),

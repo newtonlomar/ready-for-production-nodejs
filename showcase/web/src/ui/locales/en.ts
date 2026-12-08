@@ -424,6 +424,7 @@ export const en = {
     },
     turnstile: {
       push: 'Push the turnstile',
+      hint: 'Click it several times, fast: {limit} passes per {window} seconds, and the next push gets a 429.',
       lamps: 'Passes left in this window',
       headersTitle: 'Live response headers',
       noHeaders: 'Push the turnstile to see them.',
