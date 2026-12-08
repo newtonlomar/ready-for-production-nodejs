@@ -1,6 +1,7 @@
 import type { StationId } from '../../contracts.js';
 import { createFerrisWheel } from './ferris-wheel.js';
 import { createLogFlume } from './log-flume.js';
+import { createHighStriker } from './high-striker.js';
 import { createLockerKeys } from './locker-keys.js';
 import { createLockers } from './lockers.js';
 import { createPopcorn } from './popcorn.js';
@@ -21,4 +22,5 @@ export const MODELS: Partial<Record<StationId, ModelFactory>> = {
   'ferris-wheel': createFerrisWheel,
   'log-flume': createLogFlume,
   'safety-inspection': createSafetyInspection,
+  'high-striker': createHighStriker,
 };
