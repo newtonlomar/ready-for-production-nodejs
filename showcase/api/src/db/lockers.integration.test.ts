@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
-import { lockerResponseSchema, peekResponseSchema } from '@rfp-park/shared';
+import { PARK_MASCOT_VISITOR_ID, lockerResponseSchema, peekResponseSchema } from '@rfp-park/shared';
 import pg from 'pg';
 import request from 'supertest';
 import { createApp } from '../app.js';
@@ -87,6 +87,20 @@ suite('lockers and Row-Level Security (PostgreSQL)', () => {
     });
     expect(JSON.stringify(response.body)).not.toContain('Bob');
     expect(JSON.stringify(response.body)).not.toContain('#abcdef');
+  });
+
+  it('the seeded mascot locker exists for the superuser but peek is RLS_FILTERED', async () => {
+    const seeded = await admin.query(
+      'SELECT nickname, car_color FROM lockers WHERE visitor_id = $1',
+      [PARK_MASCOT_VISITOR_ID]
+    );
+    expect(seeded.rows).toEqual([{ nickname: 'Parky', car_color: '#ffb3a7' }]);
+    const response = await request(app)
+      .get(`/api/v1/lockers/peek/${PARK_MASCOT_VISITOR_ID}`)
+      .set('Cookie', as(alice))
+      .expect(200);
+    expect(peekResponseSchema.parse(response.body).code).toBe('RLS_FILTERED');
+    expect(JSON.stringify(response.body)).not.toContain('Parky');
   });
 
   it('the app role cannot bypass RLS: no context sees nothing, a forged WHERE or write is refused', async () => {

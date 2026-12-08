@@ -94,6 +94,9 @@ export const peekResponseSchema = z.object({
 });
 export type PeekResponse = z.infer<typeof peekResponseSchema>;
 
+/** Public id of the park mascot, whose locker exists but is invisible to every visitor (RLS demo). */
+export const PARK_MASCOT_VISITOR_ID = '00000000-0000-4000-8000-00000000c0de';
+
 export const peekParamsSchema = z.object({ otherVisitorId: z.uuid() });
 
 export const readinessResponseSchema = z.object({

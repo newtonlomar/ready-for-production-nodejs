@@ -24,9 +24,9 @@ suite('migrations (PostgreSQL)', () => {
     try {
       const again = await migrate(admin, undefined, database.appPassword);
       expect(again.applied).toEqual([]);
-      expect(again.skipped).toEqual(['000_roles.sql', '001_lockers.sql']);
+      expect(again.skipped).toEqual(['000_roles.sql', '001_lockers.sql', '002_mascot_locker.sql']);
       const { rows } = await admin.query('SELECT count(*)::int AS n FROM schema_migrations');
-      expect(rows[0].n).toBe(2);
+      expect(rows[0].n).toBe(3);
     } finally {
       await admin.end();
     }
