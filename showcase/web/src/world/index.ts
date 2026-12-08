@@ -203,6 +203,13 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
     debug?.tick(now, car.t, car.speed);
   };
 
+  // Debug: `?anim=<station>:<name>` triggers a station animation shortly after start.
+  const animParam = params.get('anim');
+  if (animParam) {
+    const [id, name] = animParam.split(':');
+    if (id && name) setTimeout(() => stations.play(id as StationId, name), 400);
+  }
+
   const start = (): void => {
     last = performance.now();
     renderer.setAnimationLoop(frame);

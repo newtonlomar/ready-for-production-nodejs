@@ -14,6 +14,8 @@ import {
 import type { StationDefinition, StationId, ZoneId } from '../contracts.js';
 import { Builder } from './build.js';
 import { Confetti } from './effects.js';
+import { MODELS } from './models/index.js';
+import type { Model, ModelCtx } from './models/types.js';
 import { PAL, blobShadowMat, blobTexture } from './materials.js';
 import { ROAD_HALF_WIDTH, ROAD_LENGTH, pointAt, rightAt, tangentAt } from './road.js';
 import { damp, prefersReducedMotion } from './util.js';
@@ -435,6 +437,10 @@ interface StationNode {
   glow: Mesh;
   anim: number;
   pulse: number;
+  model: Model | undefined;
+  baseColor: Color;
+  flash: number;
+  flashColor: Color;
 }
 
 interface BarrierNode {
@@ -478,12 +484,15 @@ export function createStations(): Stations {
     const phi = phiFor(side);
 
     const pivot = new Group();
+    let model: Model | undefined;
     if (isGate) {
       pivot.add(mainGate().mesh());
     } else {
       pivot.position.set(side * BOOTH_LATERAL, 0, 0);
       pivot.rotation.y = phi;
-      pivot.add(boothFor(def.id, zone.accent, phi).mesh());
+      const factory = MODELS[def.id];
+      model = factory?.(zone.accent, phi);
+      pivot.add(model ? model.group : boothFor(def.id, zone.accent, phi).mesh());
       const shadow = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobShadowMat);
       shadow.scale.set(6.4, 1, 6.4);
       shadow.position.y = 0.06;
@@ -538,7 +547,18 @@ export function createStations(): Stations {
     pointAt(def.roadT, p);
     rightAt(def.roadT, r);
     runtime.push({ def, anchor: new Vector3(p.x + r.x * lat, 0, p.z + r.z * lat) });
-    nodes.set(def.id, { def, pivot, ring, glow, anim: -1, pulse: 0 });
+    nodes.set(def.id, {
+      def,
+      pivot,
+      ring,
+      glow,
+      anim: -1,
+      pulse: 0,
+      model,
+      baseColor: col.clone(),
+      flash: 0,
+      flashColor: new Color(),
+    });
   }
 
   // Boom gates at the end of each zone.
@@ -568,19 +588,32 @@ export function createStations(): Stations {
       if (b) b.open = open;
     },
     play(id, name): void {
-      void name;
       const node = nodes.get(id);
       const rt = runtime.find((x) => x.def.id === id);
       if (!node || !rt) return;
-      if (!reduced) {
-        node.anim = 0;
-        confetti.burst(rt.anchor.x, 1.2, rt.anchor.z);
-      }
+      const bounce = (): void => {
+        if (!reduced) node.anim = 0;
+      };
+      const burst = (): void => {
+        if (!reduced) confetti.burst(rt.anchor.x, 1.2, rt.anchor.z);
+      };
+      const ctx: ModelCtx = {
+        bounce,
+        confetti: burst,
+        flash: (hex) => {
+          node.flash = 1;
+          node.flashColor.set(hex);
+        },
+      };
+      if (node.model?.play(name, ctx)) return;
+      bounce();
+      burst();
       node.pulse = 1;
     },
     update(dt, time, near): void {
       confetti.update(dt);
       for (const n of stationList) {
+        n.model?.update(dt, time);
         const isNear = near === n.def.id;
         const k = isNear ? 1 : 0;
         n.pulse = Math.max(0, n.pulse - dt * 1.2);
@@ -589,6 +622,10 @@ export function createStations(): Stations {
         n.ring.scale.set(s, 1, s);
         n.ring.position.y = reduced ? 0.2 : 0.2 + (0.5 + 0.5 * wave) * 0.12;
         (n.ring.material as MeshBasicMaterial).opacity = 0.62 + k * 0.38;
+        n.flash = Math.max(0, n.flash - dt * 0.9);
+        (n.ring.material as MeshBasicMaterial).color
+          .copy(n.baseColor)
+          .lerp(n.flashColor, n.flash > 0 ? Math.min(1, n.flash * 2) : 0);
         (n.glow.material as MeshBasicMaterial).opacity = 0.22 + k * 0.22 + n.pulse * 0.25;
         n.glow.scale.setScalar(1 + k * 0.15);
         if (n.anim >= 0) {

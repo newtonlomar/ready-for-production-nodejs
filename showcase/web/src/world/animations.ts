@@ -1,0 +1,18 @@
+/**
+ * Named station animations the UI can trigger with `world.playStationAnimation(id, name)`.
+ * Unknown names fall back to the default squash bounce plus confetti.
+ * Import this file as a type (`import type { ... }`) from the UI.
+ */
+export const STATION_ANIMATIONS = {
+  lockers: { saved: 'locker-saved', opened: 'locker-opened' },
+  'locker-keys': { denied: 'key-denied' },
+  popcorn: { popping: 'popcorn-popping', ready: 'popcorn-ready', stale: 'popcorn-stale' },
+  turnstile: { pass: 'turnstile-pass', blocked: 'turnstile-blocked' },
+  wristband: { issued: 'wristband-issued', vipOpen: 'vip-open', vipDenied: 'vip-denied' },
+} as const;
+
+export type AnimatedStationId = keyof typeof STATION_ANIMATIONS;
+
+/** Union of the animation names of one station, or of all stations when omitted. */
+export type StationAnimationName<K extends AnimatedStationId = AnimatedStationId> =
+  (typeof STATION_ANIMATIONS)[K][keyof (typeof STATION_ANIMATIONS)[K]];
