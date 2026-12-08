@@ -10,6 +10,7 @@ export const ptBR: Messages = {
     sound: 'O som chega em breve',
     textMode: 'Modo texto',
     textModeHelp: 'Alterna entre o parque em 3D e uma versão em texto acessível',
+    menu: 'Menu',
     carColor: 'Cor do carro',
     welcomeBack: 'Bem-vindo de volta, {name}!',
     colors: {
@@ -73,9 +74,10 @@ export const ptBR: Messages = {
     readMore: 'Saiba mais',
     done: 'Parada concluída',
     todo: 'Ainda não concluída',
-    soonTitle: 'Em construção',
+    soonTitle: 'Em breve',
     soonText:
-      'Esta atração ainda está sendo construída. Volte em breve, o parque abre uma atração por vez.',
+      'Esta atração ainda não abriu. Você já pode passar por ela e explorar o parque inteiro.',
+    soonLearn: 'Você vai aprender: ',
     lockedTitle: 'Termine a zona {zone} primeiro',
     lockedText:
       'Esta zona abre quando todas as paradas da zona {zone} estiverem concluídas. Próxima: {station}.',
@@ -199,6 +201,24 @@ export const ptBR: Messages = {
         'Cinco palpites errados por usuário a cada 15 minutos, depois 429: a força bruta fica lenta demais para importar.',
       ],
     },
+  },
+  soon: {
+    'roller-coaster':
+      'Jobs em segundo plano: uma tarefa lenta entra na fila para a requisição responder rápido, e um worker termina depois.',
+    'ferris-wheel':
+      'Eventos e webhooks: algo acontece e todo mundo interessado é avisado, com novas tentativas quando a entrega falha.',
+    'log-flume':
+      'Streaming: enviar uma resposta grande em pedaços, para o cliente ver os primeiros bytes enquanto o resto ainda flui.',
+    'safety-inspection':
+      'Testes automatizados: como poucas verificações rápidas pegam um brinquedo quebrado antes de qualquer visitante.',
+    'high-striker':
+      'Teste de carga: bata na API com uma multidão e veja como latência e erros mudam sob pressão.',
+    'container-dock':
+      'Containers: empacotar a API inteira para rodar igual no seu notebook e em produção.',
+    'control-tower':
+      'Observabilidade: logs, métricas e traces que mostram o que o parque está fazendo agora.',
+    'hall-of-fame':
+      'O encerramento: todas as ferramentas de produção que você viu e o que construir a seguir.',
   },
   links: {
     repoApi: 'Repo: showcase/api',

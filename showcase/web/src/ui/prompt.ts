@@ -5,6 +5,8 @@ import type { Progress } from './progress.js';
 
 export interface Prompt {
   el: HTMLElement;
+  /** Small "where am I" chip with the station name, shown instead of the pill on touch screens. */
+  chip: HTMLElement;
   setNear(id: StationId | null): void;
   setSuppressed(suppressed: boolean): void;
   /** The station the prompt currently offers, or null when hidden. */
@@ -18,18 +20,22 @@ export function createPrompt(
   open: (id: StationId) => void
 ): Prompt {
   const el = h('div', { class: 'prompt-wrap' });
+  const chip = h('p', { class: 'place-chip', 'data-visible': 'false', role: 'status' });
   let near: StationId | null = null;
   let suppressed = false;
 
   const build = (): void => {
     const visible = near !== null && !suppressed;
     el.dataset.visible = String(visible);
+    chip.dataset.visible = String(visible);
     if (!near) {
       el.replaceChildren();
+      chip.textContent = '';
       return;
     }
     const id = near;
     const done = progress.isDone(id);
+    chip.replaceChildren(icon(done ? 'check' : 'flag', 16), i18n.t(`stationNames.${id}`));
     const button = h(
       'button',
       { class: 'prompt', type: 'button', 'data-fid': 'prompt', tabindex: visible ? '0' : '-1' },
@@ -46,6 +52,7 @@ export function createPrompt(
 
   return {
     el,
+    chip,
     setNear(id) {
       near = id;
       build();

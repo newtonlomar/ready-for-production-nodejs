@@ -34,16 +34,29 @@ export interface Hud {
   setColor(hex: string): void;
   /** Fires when the visitor picks a color in the HUD. */
   onColor(listener: (hex: string) => void): () => void;
+  /** The compact menu (small screens) holds language, sound, text mode and car colors. */
+  isMenuOpen(): boolean;
+  closeMenu(): void;
+  onMenu(listener: (open: boolean) => void): void;
 }
 
 export function createHud(deps: HudDeps): Hud {
   const { world, i18n, progress } = deps;
   const el = h('header', { class: 'hud' });
   const colorListeners = new Set<(hex: string) => void>();
+  const menuListeners: ((open: boolean) => void)[] = [];
+  let menuOpen = false;
   let color = readStorage(COLOR_KEY) ?? CAR_COLORS[0].hex;
   if (!/^#[0-9a-f]{6}$/.test(color)) color = CAR_COLORS[0].hex;
 
-  const build = (): void => {
+  function setMenu(next: boolean): void {
+    if (next === menuOpen) return;
+    menuOpen = next;
+    keepFocus(build);
+    for (const listener of menuListeners) listener(next);
+  }
+
+  function build(): void {
     const { t } = i18n;
     const totals = progress.totals();
 
@@ -62,50 +75,97 @@ export function createHud(deps: HudDeps): Hud {
       })
     );
 
-    const lang = h(
-      'div',
-      { class: 'segmented', role: 'group', 'aria-label': t('hud.language') },
-      ...(['en', 'pt-BR'] as const).map((code) =>
-        h(
-          'button',
-          {
-            class: 'seg-btn',
-            type: 'button',
-            lang: code,
-            'aria-pressed': String(i18n.locale === code),
-            'data-fid': `lang-${code}`,
-            onclick: () => i18n.setLocale(code),
-          },
-          code === 'en' ? 'EN' : 'PT'
+    // Controls are built twice (desktop cards and the compact menu); CSS shows one set.
+    const makeLang = (prefix: string): HTMLElement =>
+      h(
+        'div',
+        { class: 'segmented', role: 'group', 'aria-label': t('hud.language') },
+        ...(['en', 'pt-BR'] as const).map((code) =>
+          h(
+            'button',
+            {
+              class: 'seg-btn',
+              type: 'button',
+              lang: code,
+              'aria-pressed': String(i18n.locale === code),
+              'data-fid': `${prefix}lang-${code}`,
+              onclick: () => i18n.setLocale(code),
+            },
+            code === 'en' ? 'EN' : 'PT'
+          )
         )
-      )
-    );
+      );
 
-    const sound = h(
+    const makeSound = (prefix: string): HTMLElement =>
+      h(
+        'button',
+        {
+          class: 'icon-btn',
+          type: 'button',
+          'aria-disabled': 'true',
+          'aria-label': t('hud.sound'),
+          title: t('hud.sound'),
+          'data-fid': `${prefix}sound`,
+        },
+        icon('soundOff', 20)
+      );
+
+    const makeTextMode = (prefix: string): HTMLElement =>
+      h(
+        'button',
+        {
+          class: 'pill-btn',
+          type: 'button',
+          'aria-pressed': String(deps.isTextMode()),
+          title: t('hud.textModeHelp'),
+          'data-fid': `${prefix}textmode`,
+          onclick: () => {
+            setMenu(false);
+            deps.setTextMode(!deps.isTextMode());
+          },
+        },
+        icon('list', 18),
+        h('span', {}, t('hud.textMode'))
+      );
+
+    const makeSwatches = (prefix: string): HTMLElement =>
+      h(
+        'div',
+        { class: 'swatches' },
+        ...CAR_COLORS.map((entry) => {
+          const button = h('button', {
+            class: 'swatch',
+            type: 'button',
+            'aria-pressed': String(entry.hex === color),
+            'aria-label': t(`hud.colors.${entry.id}`),
+            title: t(`hud.colors.${entry.id}`),
+            'data-fid': `${prefix}swatch-${entry.id}`,
+            onclick: () => {
+              color = entry.hex;
+              writeStorage(COLOR_KEY, color);
+              world.setCarColor(color);
+              keepFocus(build);
+              for (const listener of colorListeners) listener(color);
+            },
+          });
+          button.style.setProperty('--swatch', entry.hex);
+          return button;
+        })
+      );
+
+    const menuButton = h(
       'button',
       {
-        class: 'icon-btn',
+        class: 'icon-btn hud-menu-btn',
         type: 'button',
-        'aria-disabled': 'true',
-        'aria-label': t('hud.sound'),
-        title: t('hud.sound'),
-        'data-fid': 'sound',
+        'aria-expanded': String(menuOpen),
+        'aria-controls': 'hud-menu',
+        'aria-label': t('hud.menu'),
+        title: t('hud.menu'),
+        'data-fid': 'menu',
+        onclick: () => setMenu(!menuOpen),
       },
-      icon('soundOff', 20)
-    );
-
-    const textMode = h(
-      'button',
-      {
-        class: 'pill-btn',
-        type: 'button',
-        'aria-pressed': String(deps.isTextMode()),
-        title: t('hud.textModeHelp'),
-        'data-fid': 'textmode',
-        onclick: () => deps.setTextMode(!deps.isTextMode()),
-      },
-      icon('list', 18),
-      h('span', {}, t('hud.textMode'))
+      icon(menuOpen ? 'close' : 'menu', 22)
     );
 
     const left = h(
@@ -123,37 +183,34 @@ export function createHud(deps: HudDeps): Hud {
         zoneDots,
         h('p', { class: 'progress-count', 'aria-live': 'polite' }, format(t('hud.stops'), totals))
       ),
-      h('div', { class: 'hud-controls' }, lang, sound, textMode)
+      h('div', { class: 'hud-controls' }, makeLang(''), makeSound(''), makeTextMode('')),
+      menuButton
     );
 
-    const swatches = CAR_COLORS.map((entry) => {
-      const button = h('button', {
-        class: 'swatch',
-        type: 'button',
-        'aria-pressed': String(entry.hex === color),
-        'aria-label': t(`hud.colors.${entry.id}`),
-        title: t(`hud.colors.${entry.id}`),
-        'data-fid': `swatch-${entry.id}`,
-        onclick: () => {
-          color = entry.hex;
-          writeStorage(COLOR_KEY, color);
-          world.setCarColor(color);
-          keepFocus(build);
-        },
-      });
-      button.style.setProperty('--swatch', entry.hex);
-      return button;
-    });
     const right = h(
       'section',
       { class: 'hud-card hud-color', 'aria-label': t('hud.carColor') },
       h('p', { class: 'hud-color-label' }, t('hud.carColor')),
-      h('div', { class: 'swatches' }, ...swatches)
+      makeSwatches('')
     );
 
-    el.replaceChildren(left, right);
+    const menu = h(
+      'section',
+      {
+        class: 'hud-card hud-menu',
+        id: 'hud-menu',
+        'aria-label': t('hud.menu'),
+        hidden: !menuOpen,
+      },
+      h('div', { class: 'hud-controls' }, makeLang('m-'), makeSound('m-'), makeTextMode('m-')),
+      h('p', { class: 'hud-color-label' }, t('hud.carColor')),
+      makeSwatches('m-')
+    );
+
+    el.replaceChildren(left, right, menu);
+    el.dataset.menu = menuOpen ? 'open' : 'closed';
     el.dataset.stops = String(STATIONS.length);
-  };
+  }
   build();
 
   i18n.onChange(() => keepFocus(build));
@@ -179,5 +236,8 @@ export function createHud(deps: HudDeps): Hud {
       colorListeners.add(listener);
       return () => colorListeners.delete(listener);
     },
+    isMenuOpen: () => menuOpen,
+    closeMenu: () => setMenu(false),
+    onMenu: (listener) => void menuListeners.push(listener),
   };
 }

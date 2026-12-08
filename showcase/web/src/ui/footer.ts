@@ -22,7 +22,14 @@ export function createFooter(i18n: I18n): HTMLElement {
     ): HTMLElement =>
       h(
         'a',
-        { class: 'foot-link', href, target: '_blank', rel: 'noopener', 'data-fid': fid },
+        {
+          class: 'foot-link',
+          href,
+          target: '_blank',
+          rel: 'noopener',
+          'aria-label': label,
+          'data-fid': fid,
+        },
         icon(name, 18),
         h('span', { class: 'foot-label' }, label)
       );

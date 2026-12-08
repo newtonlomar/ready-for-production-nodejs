@@ -635,6 +635,10 @@
   background: var(--mint);
 }
 
+.done-badge[hidden] {
+  display: none;
+}
+
 .done-badge[data-done='true'],
 .chip-check[data-done='true'] {
   background: var(--mint);
@@ -764,6 +768,12 @@
 .soon-title {
   font-weight: 900;
   font-size: 1.125rem;
+}
+
+.soon-learn {
+  padding-top: 8px;
+  border-top: 2px dashed var(--line);
+  color: var(--ink-soft);
 }
 
 /* ---------- Demo widgets ---------- */
@@ -2491,5 +2501,165 @@ html[data-webgl='off'] .text-mode {
   .zone-dot {
     width: 15px;
     height: 15px;
+  }
+}
+
+/* ---------- Touch: station name chip (replaces the "Press E" pill) ---------- */
+
+.place-chip {
+  display: none;
+}
+
+html[data-touch='on'] .prompt-wrap {
+  display: none;
+}
+
+html[data-touch='on'] .place-chip {
+  position: absolute;
+  top: calc(var(--gutter) + var(--safe-top));
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 2 * var(--gutter) - var(--safe-left) - var(--safe-right));
+  padding: 6px 14px 6px 10px;
+  border-radius: 999px;
+  background: var(--butter);
+  box-shadow: var(--clay-small);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  line-height: 1.2;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition:
+    opacity 0.2s,
+    transform 0.35s var(--spring);
+}
+
+html[data-touch='on'] .place-chip[data-visible='true'] {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+html[data-webgl='off'] .place-chip {
+  display: none !important;
+}
+
+/* ---------- Compact HUD: one slim bar plus a menu popover ---------- */
+
+.hud-menu,
+.hud-menu-btn {
+  display: none;
+}
+
+@media (max-width: 520px), (max-height: 520px) {
+  .rfp-ui {
+    --hud-bar-h: 56px;
+  }
+
+  .hud {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+
+  .hud-color,
+  .hud-main > .hud-controls {
+    display: none;
+  }
+
+  .hud-main {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: var(--hud-bar-h);
+    padding: 6px 8px 6px 8px;
+    border-radius: 28px;
+  }
+
+  .brand h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .hud-main .brand-badge {
+    width: 40px;
+    height: 40px;
+  }
+
+  .progress {
+    gap: 10px;
+  }
+
+  .zone-dot {
+    width: 12px;
+    height: 12px;
+  }
+
+  .hud-menu-btn {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+
+  .hud-menu {
+    position: absolute;
+    top: calc(var(--hud-bar-h) + 8px);
+    left: 0;
+    z-index: 4;
+    display: grid;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--gutter) - var(--safe-left) - var(--safe-right));
+    padding: 12px;
+    border-radius: 24px;
+  }
+
+  .hud-menu[hidden] {
+    display: none;
+  }
+
+  .hud-menu .hud-color-label {
+    margin-top: 2px;
+  }
+
+  .hud-menu .swatches {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-height: 520px) {
+  .rfp-ui {
+    --hud-bar-h: 48px;
+  }
+
+  .hud-main {
+    padding: 4px 6px;
+    border-radius: 24px;
+  }
+
+  .hud-main .brand-badge {
+    width: 34px;
+    height: 34px;
+  }
+
+  .hud-menu-btn {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Portrait phones: the chip drops below the bar so they never overlap. */
+@media (max-width: 520px) and (min-height: 521px) {
+  html[data-touch='on'] .place-chip {
+    top: calc(var(--gutter) + var(--safe-top) + var(--hud-bar-h) + 8px);
   }
 }

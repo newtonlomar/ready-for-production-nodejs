@@ -19,6 +19,7 @@ export const en = {
     sound: 'Sound is coming soon',
     textMode: 'Text mode',
     textModeHelp: 'Switch between the 3D park and an accessible text version',
+    menu: 'Menu',
     carColor: 'Car color',
     welcomeBack: 'Welcome back, {name}!',
     colors: {
@@ -82,9 +83,9 @@ export const en = {
     readMore: 'Read more',
     done: 'Stop complete',
     todo: 'Not completed yet',
-    soonTitle: 'Under construction',
-    soonText:
-      'This ride is still being built. Come back soon, the park is opening one attraction at a time.',
+    soonTitle: 'Coming soon',
+    soonText: 'This ride is not open yet. You can still drive past it and explore the whole park.',
+    soonLearn: 'You will learn: ',
     lockedTitle: 'Finish the {zone} first',
     lockedText: 'This zone opens once every stop of the {zone} zone is done. Next up: {station}.',
     lockedGo: 'Go to {station}',
@@ -218,6 +219,23 @@ export const en = {
     | 'wristband',
     StationText
   >,
+  soon: {
+    'roller-coaster':
+      'Background jobs: a slow task rides the queue so the request answers fast, and a worker finishes it later.',
+    'ferris-wheel':
+      'Events and webhooks: one thing happens, and everyone who cares about it is told, with retries when delivery fails.',
+    'log-flume':
+      'Streaming: sending a big response piece by piece, so the client sees the first bytes while the rest is still flowing.',
+    'safety-inspection':
+      'Automated tests: how a few quick checks catch a broken ride before any visitor does.',
+    'high-striker':
+      'Load testing: hit the API with a crowd and see how latency and errors change under pressure.',
+    'container-dock':
+      'Containers: packaging the whole API so it runs the same on your laptop and in production.',
+    'control-tower':
+      'Observability: logs, metrics and traces that tell you what the park is doing right now.',
+    'hall-of-fame': 'The wrap-up: every production tool you met, and what to build on next.',
+  },
   links: {
     repoApi: 'Repo: showcase/api',
     helmet: 'Helmet docs',

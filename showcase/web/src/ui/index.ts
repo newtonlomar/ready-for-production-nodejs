@@ -71,12 +71,12 @@ export function createUI(world: WorldApi, root: HTMLElement): void {
 
   const layer = document.createElement('div');
   layer.className = 'rfp-ui';
-  layer.append(hud.el, textMode.el, prompt.el, panel.el, footer, welcome.el);
+  layer.append(hud.el, textMode.el, prompt.el, prompt.chip, panel.el, footer, welcome.el);
   root.append(layer);
 
   /** The car only drives when nothing is covering the scene. */
   const syncInput = (): void => {
-    const blocked = panel.isOpen() || welcome.isOpen() || isTextMode();
+    const blocked = panel.isOpen() || welcome.isOpen() || hud.isMenuOpen() || isTextMode();
     world.setInputEnabled(!blocked);
     prompt.setSuppressed(blocked);
     layer.dataset.panel = panel.isOpen() ? 'open' : 'closed';
@@ -98,6 +98,7 @@ export function createUI(world: WorldApi, root: HTMLElement): void {
   }
 
   panel.onToggle(syncInput);
+  hud.onMenu(syncInput);
   welcome.onToggle(syncInput);
   world.on('nearStation', (id) => prompt.setNear(id));
   i18n.onChange(() => {
@@ -128,7 +129,14 @@ export function createUI(world: WorldApi, root: HTMLElement): void {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && panel.isOpen() && !event.defaultPrevented) panel.close();
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (panel.isOpen()) panel.close();
+    else if (hud.isMenuOpen()) hud.closeMenu();
+  });
+
+  // Tapping anywhere outside the HUD closes its menu (and gives the car back).
+  document.addEventListener('pointerdown', (event) => {
+    if (hud.isMenuOpen() && !hud.el.contains(event.target as Node)) hud.closeMenu();
   });
 
   // The world fires `rfp:interact` on E/Enter, and the touch ACTION button dispatches the same event.
@@ -175,5 +183,6 @@ export function createUI(world: WorldApi, root: HTMLElement): void {
   hud.restoreColor();
   void loadLocker();
   applyTextMode();
+  syncInput();
   if (!isTextMode()) welcome.showIfFirstVisit();
 }
