@@ -115,15 +115,15 @@ h4 {
 }
 h1 {
   font-size: 22pt;
-  break-before: page;
-  margin: 0 0 6mm;
+  break-before: auto;
+  margin: 10mm 0 6mm;
   padding: 1mm 0 1mm 4mm;
   border-left: 2.2mm solid var(--accent);
 }
 h2 {
   font-size: 16pt;
-  break-before: page;
-  margin: 0 0 4mm;
+  break-before: auto;
+  margin: 8mm 0 4mm;
   padding: 0.5mm 0 0.5mm 3.5mm;
   border-left: 1.8mm solid #2563eb;
 }
