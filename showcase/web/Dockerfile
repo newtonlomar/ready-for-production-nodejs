@@ -11,6 +11,8 @@ COPY showcase/web showcase/web
 RUN npm run build -w @rfp-park/web
 
 FROM caddy:2.11.9-alpine
+# Pull in fixed Alpine packages (openssl, busybox) that the upstream image has not rebuilt with yet.
+RUN apk upgrade --no-cache
 COPY showcase/web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/showcase/web/dist /srv
 # Caddy needs a writable HOME/XDG dir even with admin off; mount tmpfs on /tmp when read-only.
