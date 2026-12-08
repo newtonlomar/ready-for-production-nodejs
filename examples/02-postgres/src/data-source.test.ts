@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import { createDataSource } from './data-source.js';
 
 describe('TypeORM data source', () => {
