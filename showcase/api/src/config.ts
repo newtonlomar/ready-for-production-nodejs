@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
+const DEVELOPMENT_COOKIE_SECRET = 'development-only-cookie-secret-change-me';
+
 const environmentSchema = z.object({
+  // HMAC key for the signed visitor cookie. Required in production; a fixed dev key is used otherwise.
+  COOKIE_SECRET: z.string().min(32, 'COOKIE_SECRET must be at least 32 characters').optional(),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -9,7 +13,8 @@ const environmentSchema = z.object({
   TRUST_PROXY: z.string().trim().min(1).default('loopback'),
 });
 
-export type Config = Omit<z.output<typeof environmentSchema>, 'TRUST_PROXY'> & {
+export type Config = Omit<z.output<typeof environmentSchema>, 'TRUST_PROXY' | 'COOKIE_SECRET'> & {
+  cookieSecret: string;
   corsOrigins: ReadonlySet<string>;
   trustProxy: boolean | number | string;
 };
@@ -22,12 +27,20 @@ export function parseTrustProxy(value: string): boolean | number | string {
 }
 
 export function loadConfig(environment: NodeJS.ProcessEnv = process.env): Config {
-  const { TRUST_PROXY, ...parsed } = environmentSchema.parse(environment);
+  const { TRUST_PROXY, COOKIE_SECRET, ...parsed } = environmentSchema.parse(environment);
+  if (parsed.NODE_ENV === 'production' && COOKIE_SECRET === undefined) {
+    throw new Error('COOKIE_SECRET is required in production');
+  }
   const corsOrigins = new Set(
     parsed.CORS_ORIGINS.split(',')
       .map((origin) => origin.trim())
       .filter(Boolean)
   );
 
-  return { ...parsed, corsOrigins, trustProxy: parseTrustProxy(TRUST_PROXY) };
+  return {
+    ...parsed,
+    cookieSecret: COOKIE_SECRET ?? DEVELOPMENT_COOKIE_SECRET,
+    corsOrigins,
+    trustProxy: parseTrustProxy(TRUST_PROXY),
+  };
 }

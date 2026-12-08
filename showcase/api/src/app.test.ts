@@ -137,3 +137,20 @@ describe('API docs', () => {
     await request(app).get('/docs/init/swagger-init.js').expect(200);
   });
 });
+
+describe('visitor identity', () => {
+  it('sets the signed visitor cookie on API routes only', async () => {
+    const api = await request(app).get('/api/v1/gate').expect(200);
+    expect(String(api.headers['set-cookie']?.[0])).toMatch(/^rfp_vid=/);
+    const health = await request(app).get('/health').expect(200);
+    expect(health.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('refuses a short COOKIE_SECRET and requires one in production', () => {
+    expect(() => loadConfig({ COOKIE_SECRET: 'short' })).toThrow();
+    expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/COOKIE_SECRET/);
+    expect(
+      loadConfig({ NODE_ENV: 'production', COOKIE_SECRET: 'x'.repeat(32) }).cookieSecret
+    ).toHaveLength(32);
+  });
+});
