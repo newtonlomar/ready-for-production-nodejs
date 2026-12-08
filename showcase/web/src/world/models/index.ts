@@ -1,4 +1,5 @@
 import type { StationId } from '../../contracts.js';
+import { createContainerDock } from './container-dock.js';
 import { createFerrisWheel } from './ferris-wheel.js';
 import { createLogFlume } from './log-flume.js';
 import { createHighStriker } from './high-striker.js';
@@ -23,4 +24,5 @@ export const MODELS: Partial<Record<StationId, ModelFactory>> = {
   'log-flume': createLogFlume,
   'safety-inspection': createSafetyInspection,
   'high-striker': createHighStriker,
+  'container-dock': createContainerDock,
 };
