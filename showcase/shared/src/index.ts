@@ -315,3 +315,124 @@ export const flumeLineSchema = z.discriminatedUnion('type', [
   }),
 ]);
 export type FlumeLine = z.infer<typeof flumeLineSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zones 6 and 7: quality and operations stations.
+// ---------------------------------------------------------------------------------------------------------------
+export { latencySummary, percentile } from './percentile.js';
+
+/** The Safety Inspection: the REAL Jest report produced while this image was built (never run at request time). */
+export const inspectionReportSchema = z.object({
+  summary: z.object({
+    numTotalTests: z.number().int(),
+    numPassedTests: z.number().int(),
+    numFailedTests: z.number().int(),
+    durationMs: z.number(),
+    suites: z.array(
+      z.object({
+        name: z.string(),
+        tests: z.array(
+          z.object({
+            title: z.string(),
+            status: z.enum(['passed', 'failed', 'skipped']),
+            durationMs: z.number(),
+          })
+        ),
+      })
+    ),
+  }),
+  /** Text of one real test file, shipped as an asset at build time. */
+  source: z.object({ name: z.string(), text: z.string() }),
+  build: z.object({ gitSha: z.string(), builtAt: z.string(), ciRunUrl: z.string() }),
+});
+export type InspectionReport = z.infer<typeof inspectionReportSchema>;
+
+/** High Striker: a cheap endpoint to hammer. 60 pings per 30 seconds per visitor (a burst of 50 fits). */
+export const STRIKER_LIMIT = 60;
+export const STRIKER_WINDOW_SECONDS = 30;
+
+export const strikerPingResponseSchema = z.object({ ok: z.literal(true), at: z.iso.datetime() });
+export type StrikerPingResponse = z.infer<typeof strikerPingResponseSchema>;
+
+/** A sanitized request-log line: no headers, no bodies, path only, and only the caller's own. */
+export const strikerLogEntrySchema = z.object({
+  time: z.iso.datetime(),
+  level: z.string(),
+  msg: z.string(),
+  reqId: z.string(),
+  method: z.string(),
+  url: z.string(),
+  statusCode: z.number().int(),
+  responseTimeMs: z.number(),
+  visitorTag: z.string(),
+});
+export type StrikerLogEntry = z.infer<typeof strikerLogEntrySchema>;
+
+export const STRIKER_MAX_REQ_IDS = 50;
+export const strikerLogsQuerySchema = z.object({
+  reqIds: z
+    .string()
+    .max(STRIKER_MAX_REQ_IDS * 37)
+    .transform((value) =>
+      value
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean)
+    )
+    .pipe(z.array(z.uuid()).min(1).max(STRIKER_MAX_REQ_IDS)),
+});
+
+export const strikerLogsResponseSchema = z.object({
+  entries: z.array(strikerLogEntrySchema),
+  /** Entries currently held by THIS replica (a ring buffer of the last 500). */
+  bufferSize: z.number().int(),
+  note: z.string(),
+});
+export type StrikerLogsResponse = z.infer<typeof strikerLogsResponseSchema>;
+
+/** Container Dock: what the running container can tell about itself. Nothing environment-specific or secret. */
+export const dockResponseSchema = z.object({
+  containerized: z.boolean(),
+  hostname: z.string(),
+  image: z.object({ tag: z.string(), gitSha: z.string() }),
+  uid: z.number().int().nullable(),
+  gid: z.number().int().nullable(),
+  /** null when it can not be determined. */
+  readOnlyRootFs: z.boolean().nullable(),
+  nodeVersion: z.string(),
+  memoryLimitBytes: z.number().int().nullable(),
+  /** CPU limit in cores (cpu.max quota / period), null when unlimited or unknown. */
+  cpuLimit: z.number().nullable(),
+  /** Text of the Dockerfile this image was built from, shipped at build time. */
+  dockerfile: z.string().nullable(),
+});
+export type DockResponse = z.infer<typeof dockResponseSchema>;
+
+/** Control Tower: a whitelisted view of the cluster. Node names, IPs, env and annotations are never included. */
+export const towerPodSchema = z.object({
+  name: z.string(),
+  app: z.string().nullable(),
+  phase: z.string(),
+  ready: z.boolean(),
+  restarts: z.number().int(),
+  ageSeconds: z.number().int(),
+});
+export const towerDeploymentSchema = z.object({
+  name: z.string(),
+  desired: z.number().int(),
+  available: z.number().int(),
+});
+export const towerResponseSchema = z.discriminatedUnion('mode', [
+  z.object({
+    mode: z.literal('k3s'),
+    pods: z.array(towerPodSchema),
+    deployments: z.array(towerDeploymentSchema),
+    /** True when served from the 5 second Redis cache instead of the Kubernetes API. */
+    cached: z.boolean(),
+    generatedAt: z.iso.datetime(),
+  }),
+  z.object({ mode: z.enum(['compose', 'local']), note: z.string() }),
+]);
+export type TowerResponse = z.infer<typeof towerResponseSchema>;
+export type TowerPod = z.infer<typeof towerPodSchema>;
+export type TowerDeployment = z.infer<typeof towerDeploymentSchema>;
