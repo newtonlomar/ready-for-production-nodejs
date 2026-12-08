@@ -28,8 +28,26 @@ export interface RedisLike {
   multi(): RedisMulti;
 }
 
+/** Streams, hashes, sorted sets and pub/sub: what the coaster, ferris wheel and park events need. */
+export interface RedisStreams {
+  xAdd(key: string, fields: Record<string, string>): Promise<string>;
+  xLen(key: string): Promise<number>;
+  hSet(key: string, fields: Record<string, string>): Promise<number>;
+  hGetAll(key: string): Promise<Record<string, string>>;
+  expire(key: string, seconds: number): Promise<unknown>;
+  publish(channel: string, message: string): Promise<number>;
+  zAdd(key: string, score: number, member: string): Promise<number>;
+  zRemRangeByScore(key: string, min: number, max: number): Promise<number>;
+  zCard(key: string): Promise<number>;
+  zRem(key: string, member: string): Promise<number>;
+  /** Uses a dedicated subscriber connection. Several listeners per channel are fine. */
+  subscribe(channel: string, listener: (message: string) => void): Promise<void>;
+  unsubscribe(channel: string, listener: (message: string) => void): Promise<void>;
+}
+
 export interface ManagedRedis {
   redis: RedisLike;
+  streams: RedisStreams;
   close(): Promise<void>;
 }
 
@@ -69,6 +87,29 @@ export function createRedis(url: string, logger: Logger): ManagedRedis {
   });
   client.connect().catch(() => undefined); // errors already surfaced through the 'error' event
 
+  // Pub/sub needs its own connection: a subscribed connection can not run normal commands.
+  const subscriber = client.duplicate();
+  subscriber.on('error', () => undefined); // the main connection already reports outages
+  subscriber.connect().catch(() => undefined);
+  const streams: RedisStreams = {
+    xAdd: (key, fields) => client.xAdd(key, '*', fields),
+    xLen: (key) => client.xLen(key),
+    hSet: (key, fields) => client.hSet(key, fields),
+    hGetAll: (key) => client.hGetAll(key) as Promise<Record<string, string>>,
+    expire: (key, seconds) => client.expire(key, seconds),
+    publish: (channel, message) => client.publish(channel, message),
+    zAdd: (key, score, member) => client.zAdd(key, { score, value: member }),
+    zRemRangeByScore: (key, min, max) => client.zRemRangeByScore(key, min, max),
+    zCard: (key) => client.zCard(key),
+    zRem: (key, member) => client.zRem(key, member),
+    async subscribe(channel, listener) {
+      await subscriber.subscribe(channel, listener);
+    },
+    async unsubscribe(channel, listener) {
+      await subscriber.unsubscribe(channel, listener);
+    },
+  };
+
   const redis: RedisLike = {
     get: (key) => client.get(key),
     set: async (key, value, options) =>
@@ -93,7 +134,9 @@ export function createRedis(url: string, logger: Logger): ManagedRedis {
   };
   return {
     redis,
+    streams,
     async close() {
+      if (subscriber.isOpen) await subscriber.close().catch(() => undefined);
       if (client.isOpen) await client.close().catch(() => undefined);
     },
   };

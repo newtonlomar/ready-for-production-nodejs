@@ -1,4 +1,9 @@
 import {
+  flumeLineSchema,
+  parkEventSchema,
+  parkVisitorsSchema,
+  rideEnqueueResponseSchema,
+  rideEventSchema,
   loginRequestSchema,
   loungeResponseSchema,
   meResponseSchema,
@@ -234,6 +239,89 @@ export function buildOpenApiDocument(): JsonSchema {
           },
         },
       },
+      '/api/v1/coaster/rides': {
+        post: {
+          summary: 'Roller Coaster: queue a ride (Redis Stream), safe to retry',
+          description:
+            'Requires an Idempotency-Key header (UUID). Repeating a key returns the same rideId with duplicate=true and queues nothing. Limited to 5 rides per minute per visitor; 503 QUEUE_FULL with Retry-After when the line is longer than 200.',
+          parameters: [
+            {
+              name: 'Idempotency-Key',
+              in: 'header',
+              required: true,
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          responses: {
+            '202': { description: 'Queued', content: json('RideEnqueueResponse') },
+            '400': errorResponse('Missing or malformed Idempotency-Key'),
+            '429': errorResponse('Too many rides'),
+            '503': errorResponse('QUEUE_FULL or queue unavailable'),
+          },
+        },
+      },
+      '/api/v1/coaster/rides/{rideId}/events': {
+        get: {
+          summary:
+            'Ride status as Server-Sent Events: queued, picked, attempt, retry, done or failed',
+          description:
+            'Event names are the RideEvent type; each data line is a RideEvent JSON with a seq. Heartbeat comment every 15 s, retry: 3000, closes after done or failed. The current state is sent first. At most 3 streams per visitor and one per ride.',
+          parameters: [
+            {
+              name: 'rideId',
+              in: 'path',
+              required: true,
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Event stream',
+              content: { 'text/event-stream': { schema: ref('RideEvent') } },
+            },
+            '404': errorResponse('No such ride (or not yours)'),
+            '429': errorResponse('Too many open streams'),
+            '503': errorResponse('Unavailable'),
+          },
+        },
+      },
+      '/api/v1/park/events': {
+        get: {
+          summary: 'Ferris Wheel: park-wide events as Server-Sent Events',
+          description:
+            'Event `visitors` (ParkVisitors) every 5 s, counted across replicas, and event `event` (ParkEvent: kind and time only, no personal data). One stream per visitor; 503 when the replica holds 500 streams.',
+          responses: {
+            '200': {
+              description: 'Event stream',
+              content: { 'text/event-stream': { schema: ref('ParkEvent') } },
+            },
+            '503': errorResponse('Unavailable or full'),
+          },
+        },
+      },
+      '/api/v1/flume': {
+        get: {
+          summary: 'Log Flume: stream rows as NDJSON and report real backpressure',
+          description:
+            'Each line is a FlumeLine. Rows are produced only as fast as the client reads them: the final summary line says how many times the server had to pause. One flume per visitor at a time.',
+          parameters: [
+            {
+              name: 'rows',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1000, maximum: 50000, default: 5000 },
+            },
+            { name: 'slow', in: 'query', schema: { enum: ['0', '1'], default: '0' } },
+          ],
+          responses: {
+            '200': {
+              description: 'NDJSON stream',
+              content: { 'application/x-ndjson': { schema: ref('FlumeLine') } },
+            },
+            '400': errorResponse('Invalid query'),
+            '429': errorResponse('A flume is already running'),
+          },
+        },
+      },
       '/api/v1/tickets': {
         post: {
           summary: 'Ticket Booth: issue a ticket',
@@ -260,6 +348,11 @@ export function buildOpenApiDocument(): JsonSchema {
         RegisterRequest: toSchema(registerRequestSchema, 'input'),
         UpgradeRequest: toSchema(upgradeRequestSchema, 'input'),
         WristbandResponse: toSchema(wristbandResponseSchema, 'output'),
+        FlumeLine: toSchema(flumeLineSchema, 'output'),
+        ParkEvent: toSchema(parkEventSchema, 'output'),
+        ParkVisitors: toSchema(parkVisitorsSchema, 'output'),
+        RideEnqueueResponse: toSchema(rideEnqueueResponseSchema, 'output'),
+        RideEvent: toSchema(rideEventSchema, 'output'),
         ReadinessResponse: toSchema(readinessResponseSchema, 'output'),
         TicketRequest: toSchema(ticketRequestSchema, 'input'),
         TicketResponse: toSchema(ticketResponseSchema, 'output'),

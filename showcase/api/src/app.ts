@@ -26,9 +26,12 @@ import { createPool } from './db/pool.js';
 import { csrfGuard } from './auth/csrf.js';
 import { HashingBusyError } from './auth/password.js';
 import { createAuthRouter } from './auth/routes.js';
+import { createCoasterRouter } from './coaster/rides.js';
+import { createFlumeRouter } from './flume.js';
+import { createParkRouter, publishParkEvent } from './park-events.js';
 import { sendError } from './http.js';
 import { createDocsRouter } from './docs.js';
-import { type RedisLike, checkRedis } from './redis/client.js';
+import { type RedisLike, type RedisStreams, checkRedis } from './redis/client.js';
 import { rateLimit, setRateLimitHeaders } from './redis/rate-limit.js';
 import { createPopcorn, discardPopcornBatch } from './popcorn.js';
 import { visitorIdentity } from './visitor.js';
@@ -42,6 +45,8 @@ export interface AppDependencies {
   pool?: pg.Pool | undefined;
   /** Redis for cache and rate limits. Optional: without it caching is bypassed and /ready reports it down. */
   redis?: RedisLike | undefined;
+  /** Streams, hashes and pub/sub (coaster, ferris wheel). Without it those stations answer 503. */
+  streams?: RedisStreams | undefined;
 }
 
 export function createApp(
@@ -52,6 +57,7 @@ export function createApp(
   const pool =
     dependencies.pool ?? (config.DATABASE_URL ? createPool(config.DATABASE_URL) : undefined);
   const redis = dependencies.redis;
+  const streams = dependencies.streams;
   const requirePool = (): pg.Pool => {
     if (!pool) throw new DatabaseUnavailableError();
     return pool;
@@ -121,7 +127,10 @@ export function createApp(
   app.use(express.json({ limit: '16kb', type: 'application/json' }));
   app.use('/api', visitorIdentity(config.cookieSecret));
   app.use('/api', csrfGuard(config.corsOrigins));
-  app.use('/api/v1', createAuthRouter({ redis, getPool: requirePool }));
+  app.use('/api/v1', createAuthRouter({ redis, getPool: requirePool, streams }));
+  app.use('/api/v1', createCoasterRouter({ redis, streams }));
+  app.use('/api/v1', createParkRouter({ streams }));
+  app.use('/api/v1', createFlumeRouter());
 
   app.use(createDocsRouter());
 
@@ -146,6 +155,7 @@ export function createApp(
     const locker = await saveLocker(requirePool(), request.visitorId, input);
     // The leaderboard counts lockers by color, so a saved locker makes the cached batch stale: throw it away.
     const popcornBatchDiscarded = await discardPopcornBatch(redis);
+    publishParkEvent(streams, 'locker-saved');
     return response
       .status(200)
       .set('Cache-Control', 'no-store')

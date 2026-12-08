@@ -203,3 +203,115 @@ export const apiErrorSchema = z.object({
   }),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zone 5 (async): the contract between the API and the worker is Redis keys, so the names live here.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Redis Stream of ride jobs, read by the worker through a consumer group. */
+export const RIDE_STREAM = 'park:rides';
+export const RIDE_GROUP = 'riders';
+/** Pub/sub channel of park-wide, anonymous events (Ferris Wheel). */
+export const PARK_EVENTS_CHANNEL = 'park:events';
+/** Hash (current state, late subscribers read it) and pub/sub channel (live updates) share this name. */
+export const rideKey = (rideId: string): string => `ride:${rideId}`;
+export const rideChannel = (rideId: string): string => `ride:${rideId}`;
+export const RIDE_STATE_TTL_SECONDS = 15 * 60;
+export const RIDE_MAX_ATTEMPTS = 3;
+/** Backlog above which new rides are refused (503 QUEUE_FULL). */
+export const RIDE_QUEUE_CAP = 200;
+export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
+
+/** What one entry of the ride stream carries (all values are strings in Redis). */
+export const rideJobSchema = z.object({
+  rideId: z.uuid(),
+  /** Short hash of the visitor id: the worker never needs, or sees, the real id. */
+  visitor: z.string().regex(/^[0-9a-f]{16}$/),
+  createdAt: z.iso.datetime(),
+});
+export type RideJob = z.infer<typeof rideJobSchema>;
+
+const rideEventBase = { rideId: z.uuid(), seq: z.number().int().min(1), at: z.iso.datetime() };
+
+/** Status stream of one ride: queued, picked, attempt(s), retry, then done or failed. `seq` orders and dedupes. */
+export const rideEventSchema = z.discriminatedUnion('type', [
+  z.object({ ...rideEventBase, type: z.literal('queued'), position: z.number().int().min(0) }),
+  z.object({ ...rideEventBase, type: z.literal('picked'), workerId: z.string() }),
+  z.object({
+    ...rideEventBase,
+    type: z.literal('attempt'),
+    n: z.number().int().min(1),
+    ok: z.boolean(),
+    reason: z.string().optional(),
+  }),
+  z.object({ ...rideEventBase, type: z.literal('retry'), delayMs: z.number().int().min(0) }),
+  z.object({
+    ...rideEventBase,
+    type: z.literal('done'),
+    result: z.string(),
+    durationMs: z.number().int().min(0),
+  }),
+  z.object({
+    ...rideEventBase,
+    type: z.literal('failed'),
+    reason: z.string(),
+    attempts: z.number().int().min(1),
+  }),
+]);
+export type RideEvent = z.infer<typeof rideEventSchema>;
+export const isTerminalRideEvent = (event: RideEvent): boolean =>
+  event.type === 'done' || event.type === 'failed';
+
+export const rideEnqueueResponseSchema = z.object({
+  rideId: z.uuid(),
+  /** Approximate place in line (stream length when enqueued). */
+  position: z.number().int().min(0),
+  /** True when this Idempotency-Key was already used: nothing new was queued. */
+  duplicate: z.boolean(),
+});
+export type RideEnqueueResponse = z.infer<typeof rideEnqueueResponseSchema>;
+
+export const idempotencyKeySchema = z.uuid();
+
+export const parkEventSchema = z.object({
+  kind: z.enum(['ride-done', 'locker-saved', 'wristband-issued']),
+  at: z.iso.datetime(),
+});
+export type ParkEvent = z.infer<typeof parkEventSchema>;
+
+export const parkVisitorsSchema = z.object({ online: z.number().int().min(0) });
+export type ParkVisitors = z.infer<typeof parkVisitorsSchema>;
+
+export const FLUME_MIN_ROWS = 1_000;
+export const FLUME_MAX_ROWS = 50_000;
+export const flumeQuerySchema = z.object({
+  rows: z.coerce.number().int().min(FLUME_MIN_ROWS).max(FLUME_MAX_ROWS).default(5_000),
+  /** Only a label: the SERVER never slows down. The browser decides to read slowly, and the stream reports it. */
+  slow: z.enum(['0', '1']).default('0'),
+});
+export type FlumeQuery = z.infer<typeof flumeQuerySchema>;
+
+/** One NDJSON line of the flume: rows, a stats line every 1000 rows, and one summary at the end. */
+export const flumeLineSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('row'),
+    id: z.number().int(),
+    ts: z.iso.datetime(),
+    level: z.enum(['info', 'warn', 'error']),
+    message: z.string(),
+  }),
+  z.object({
+    type: z.literal('stats'),
+    rowsSent: z.number().int(),
+    pausedCount: z.number().int(),
+  }),
+  z.object({
+    type: z.literal('summary'),
+    rowsSent: z.number().int(),
+    /** Times write() returned false: the kernel/socket buffer was full because the client reads slowly. */
+    pausedCount: z.number().int(),
+    pausedMs: z.number(),
+    slow: z.boolean(),
+  }),
+]);
+export type FlumeLine = z.infer<typeof flumeLineSchema>;

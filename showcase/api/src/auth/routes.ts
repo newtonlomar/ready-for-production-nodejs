@@ -10,7 +10,8 @@ import type pg from 'pg';
 import { createAccount, lookupForLogin, upgradeAccount } from '../db/accounts.js';
 import { sendError } from '../http.js';
 import { cacheKey, hashSegment } from '../redis/cache-key.js';
-import type { RedisLike } from '../redis/client.js';
+import type { RedisLike, RedisStreams } from '../redis/client.js';
+import { publishParkEvent } from '../park-events.js';
 import { type RateLimitResult, consume, setRateLimitHeaders } from '../redis/rate-limit.js';
 import { HASH_FORMAT, hashPassword, verifyPassword } from './password.js';
 import { passwordProblems } from './policy.js';
@@ -32,6 +33,8 @@ const REGISTER_PER_IP_LIMIT = 10;
 const UPGRADE_LIMIT = 5;
 
 export interface AuthDependencies {
+  /** Only used to announce `wristband-issued` on the park event channel. */
+  streams?: RedisStreams | undefined;
   redis: RedisLike | undefined;
   getPool: () => pg.Pool;
 }
@@ -134,6 +137,7 @@ export function createAuthRouter(deps: AuthDependencies): Router {
       role: account.role,
     });
     setSessionCookie(request, response, sessionId);
+    publishParkEvent(deps.streams, 'wristband-issued');
     const body: WristbandResponse = {
       username: input.username,
       role: account.role,

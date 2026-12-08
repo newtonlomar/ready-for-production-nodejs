@@ -123,9 +123,13 @@ describe('API docs', () => {
     const response = await request(app).get('/openapi.json').expect(200);
     expect(response.body.openapi).toBe('3.1.0');
     expect(Object.keys(response.body.paths).sort()).toEqual([
+      '/api/v1/coaster/rides',
+      '/api/v1/coaster/rides/{rideId}/events',
+      '/api/v1/flume',
       '/api/v1/gate',
       '/api/v1/lockers/me',
       '/api/v1/lockers/peek/{otherVisitorId}',
+      '/api/v1/park/events',
       '/api/v1/popcorn/leaderboard',
       '/api/v1/tickets',
       '/api/v1/turnstile/pass',

@@ -16,7 +16,13 @@ if (!managedRedis)
   console.warn(
     'REDIS_URL is not set: the cache is bypassed, rate limits are off and /ready reports unavailable'
   );
-const server = createServer(createApp(config, { pool, redis: managedRedis?.redis }));
+const server = createServer(
+  createApp(config, {
+    pool,
+    redis: managedRedis?.redis,
+    streams: managedRedis?.streams,
+  })
+);
 
 server.listen(config.PORT, config.HOST, () => {
   console.log(`Park API listening on ${config.HOST}:${config.PORT}`);
