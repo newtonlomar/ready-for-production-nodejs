@@ -10,6 +10,8 @@ export interface ModelCtx {
 }
 
 export interface Model {
+  /** Extra metres to push the booth away from the road (large showpieces). */
+  offset?: number;
   /** Added to the booth pivot (origin on the ground, front = +Z). */
   group: Group;
   /** Returns true when the animation name is handled by the model. */

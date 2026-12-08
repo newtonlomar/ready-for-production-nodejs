@@ -27,6 +27,15 @@ export { STATIONS } from './stations.js';
 
 type Listeners = { [K in keyof WorldEvents]: Set<WorldEvents[K]> };
 
+const BIG_STATIONS = new Set<StationId>([
+  'roller-coaster',
+  'ferris-wheel',
+  'log-flume',
+  'safety-inspection',
+  'container-dock',
+  'control-tower',
+  'hall-of-fame',
+]);
 const SPEED_EVENT_INTERVAL = 0.1;
 const SHADOW_EXTENT = 20; // 40 m frustum
 const SUN_OFFSET = new Vector3(-14, 26, 10);
@@ -76,7 +85,7 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
   const footprints: Footprint[] = stations.runtime.map((s) => ({
     x: s.anchor.x,
     z: s.anchor.z,
-    r: 11,
+    r: BIG_STATIONS.has(s.def.id) ? 19 : 11,
   }));
   const reserved: Reserved[] = [
     ...STATIONS.map((s) => ({ s: s.roadT * ROAD_LENGTH, r: 9 })),

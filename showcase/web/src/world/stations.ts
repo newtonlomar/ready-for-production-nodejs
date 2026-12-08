@@ -488,10 +488,11 @@ export function createStations(): Stations {
     if (isGate) {
       pivot.add(mainGate().mesh());
     } else {
-      pivot.position.set(side * BOOTH_LATERAL, 0, 0);
-      pivot.rotation.y = phi;
       const factory = MODELS[def.id];
       model = factory?.(zone.accent, phi);
+      const lateral = BOOTH_LATERAL + (model?.offset ?? 0);
+      pivot.position.set(side * lateral, 0, 0);
+      pivot.rotation.y = phi;
       pivot.add(model ? model.group : boothFor(def.id, zone.accent, phi).mesh());
       const shadow = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobShadowMat);
       shadow.scale.set(6.4, 1, 6.4);
