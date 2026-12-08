@@ -20,6 +20,7 @@ RUN npm ci --omit=dev --ignore-scripts -w @rfp-park/api -w @rfp-park/shared && n
 COPY --from=build /app/showcase/shared/dist showcase/shared/dist
 COPY --from=build /app/showcase/api/dist showcase/api/dist
 COPY showcase/api/public showcase/api/public
+COPY showcase/api/migrations showcase/api/migrations
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
