@@ -3,6 +3,7 @@ import { createLockerKeys } from './locker-keys.js';
 import { createLockers } from './lockers.js';
 import { createPopcorn } from './popcorn.js';
 import { createTurnstile } from './turnstile.js';
+import { createWristband } from './wristband.js';
 import type { ModelFactory } from './types.js';
 
 /** Detailed station models; stations without an entry use the generic kiosk. */
@@ -11,4 +12,5 @@ export const MODELS: Partial<Record<StationId, ModelFactory>> = {
   'locker-keys': createLockerKeys,
   popcorn: createPopcorn,
   turnstile: createTurnstile,
+  wristband: createWristband,
 };
