@@ -2,9 +2,9 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { angleDelta, clamp, damp } from './util.js';
 
 const FOV = 40;
-const PITCH = (56 * Math.PI) / 180;
-const BASE_DISTANCE = 22.5; // ~18.7 m high at 56 degrees
-const MIN_VISIBLE_WIDTH = 24; // metres of ground visible at the car, keeps portrait phones framed
+const PITCH = (58 * Math.PI) / 180;
+const BASE_DISTANCE = 35; // ~30 m high at 58 degrees
+const MIN_VISIBLE_WIDTH = 16; // metres of ground visible at the car, keeps portrait phones framed
 
 /** Smooth chase camera: tilted top-down, follows the car with look-ahead. */
 export class CameraRig {
@@ -27,7 +27,7 @@ export class CameraRig {
   /** Distance multiplier so the road stays framed in narrow (portrait) viewports. */
   private framing(): number {
     const width = 2 * BASE_DISTANCE * Math.tan((FOV * Math.PI) / 360) * this.aspect;
-    return clamp(MIN_VISIBLE_WIDTH / width, 1, 3.2);
+    return clamp(MIN_VISIBLE_WIDTH / width, 1, 2);
   }
 
   update(
