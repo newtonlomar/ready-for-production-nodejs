@@ -16,6 +16,8 @@ const TEXT_MODE_KEY = 'textMode';
 const root$ = (): HTMLElement => document.documentElement;
 
 const SYNC_DELAY_MS = 600;
+/** Dispatched on `window` by the world (E/Enter) and by the touch ACTION button. */
+const INTERACT_EVENT = 'rfp:interact';
 
 /** Mounts the HTML overlay (HUD, panels, footer, i18n) on top of the 3D canvas. */
 export function createUI(world: WorldApi, root: HTMLElement): void {
@@ -126,30 +128,14 @@ export function createUI(world: WorldApi, root: HTMLElement): void {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey)
-      return;
-    if (event.key === 'Escape' && panel.isOpen()) {
-      panel.close();
-      return;
-    }
-    const key = event.key.toLowerCase();
+    if (event.key === 'Escape' && panel.isOpen() && !event.defaultPrevented) panel.close();
+  });
+
+  // The world fires `rfp:interact` on E/Enter, and the touch ACTION button dispatches the same event.
+  // It is the only interact path, so one press can never open the panel twice.
+  window.addEventListener(INTERACT_EVENT, () => {
     const near = prompt.current();
-    if (
-      (key === 'e' || key === 'enter') &&
-      near !== null &&
-      !panel.isOpen() &&
-      !isEditable(event.target)
-    ) {
-      // Enter must still activate a focused button/link; E is always ours.
-      const active = document.activeElement;
-      const onControl =
-        active instanceof HTMLElement &&
-        active !== document.body &&
-        !active.closest('.prompt-wrap');
-      if (key === 'enter' && onControl) return;
-      event.preventDefault();
-      openStation(near);
-    }
+    if (near !== null && !panel.isOpen() && !welcome.isOpen()) openStation(near);
   });
 
   // The server is the source of truth: a saved locker decides the car color on load.
