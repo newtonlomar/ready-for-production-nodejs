@@ -49,6 +49,59 @@ export const ticketResponseSchema = z.object({
 });
 export type TicketResponse = z.infer<typeof ticketResponseSchema>;
 
+/** Printable text only: no control, format, or unassigned characters. Quotes and SQL are fine (parametrized). */
+const NICKNAME_PATTERN = /^[^\p{C}]+$/u;
+
+export const lockerRequestSchema = z.object({
+  nickname: z
+    .string()
+    .trim()
+    .normalize('NFC')
+    .min(2)
+    .max(24)
+    .regex(NICKNAME_PATTERN, 'Control characters are not allowed'),
+  carColor: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^#[0-9a-f]{6}$/, 'Use a #rrggbb hex color'),
+});
+export type LockerRequest = z.infer<typeof lockerRequestSchema>;
+
+/** What the lesson shows: the real parametrized SQL, redacted params and the database round-trip time. */
+export const lockerDemoSchema = z.object({
+  sql: z.string(),
+  params: z.array(z.string()),
+  dbMs: z.number(),
+});
+export type LockerDemo = z.infer<typeof lockerDemoSchema>;
+
+export const lockerResponseSchema = z.object({
+  nickname: z.string(),
+  carColor: z.string(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  demo: lockerDemoSchema,
+});
+export type LockerResponse = z.infer<typeof lockerResponseSchema>;
+
+export const peekResponseSchema = z.object({
+  found: z.literal(false),
+  rowsReturned: z.literal(0),
+  code: z.literal('RLS_FILTERED'),
+  explanation: z.string(),
+  demo: lockerDemoSchema,
+});
+export type PeekResponse = z.infer<typeof peekResponseSchema>;
+
+export const peekParamsSchema = z.object({ otherVisitorId: z.uuid() });
+
+export const readinessResponseSchema = z.object({
+  status: z.enum(['ready', 'unavailable']),
+  checks: z.object({ database: z.enum(['up', 'down']) }),
+});
+export type ReadinessResponse = z.infer<typeof readinessResponseSchema>;
+
 export const apiErrorSchema = z.object({
   error: z.object({
     code: z.string(),

@@ -4,7 +4,11 @@ import {
   type ApiError,
   type GateResponse,
   SECURITY_HEADER_NAMES,
+  type PeekResponse,
+  type ReadinessResponse,
   type TicketResponse,
+  lockerRequestSchema,
+  peekParamsSchema,
   ticketRequestSchema,
 } from '@rfp-park/shared';
 import cors from 'cors';
@@ -14,11 +18,28 @@ import pino from 'pino';
 import { pinoHttp } from 'pino-http';
 import { z } from 'zod';
 import { type Config, loadConfig } from './config.js';
+import type pg from 'pg';
+import { checkDatabase, findLocker, peekLocker, saveLocker } from './db/lockers.js';
+import { createPool } from './db/pool.js';
 import { createDocsRouter } from './docs.js';
 import { visitorIdentity } from './visitor.js';
 
-export function createApp(config: Config = loadConfig()): express.Express {
+export interface AppDependencies {
+  /** Pool for the non-superuser app role. Defaults to one built from DATABASE_URL (lazy: no connection until used). */
+  pool?: pg.Pool | undefined;
+}
+
+export function createApp(
+  config: Config = loadConfig(),
+  dependencies: AppDependencies = {}
+): express.Express {
   const app = express();
+  const pool =
+    dependencies.pool ?? (config.DATABASE_URL ? createPool(config.DATABASE_URL) : undefined);
+  const requirePool = (): pg.Pool => {
+    if (!pool) throw new DatabaseUnavailableError();
+    return pool;
+  };
   const logger = pino({
     level: config.LOG_LEVEL,
     redact: ['req.headers.authorization', 'req.headers.cookie'],
@@ -58,6 +79,61 @@ export function createApp(config: Config = loadConfig()): express.Express {
   app.use(createDocsRouter());
 
   app.get('/health', (_request, response) => response.status(200).json({ status: 'ok' }));
+
+  app.get('/ready', async (_request, response) => {
+    const up = pool ? await checkDatabase(pool) : false;
+    const body: ReadinessResponse = {
+      status: up ? 'ready' : 'unavailable',
+      checks: { database: up ? 'up' : 'down' },
+    };
+    return response.status(up ? 200 : 503).json(body);
+  });
+
+  app.put('/api/v1/lockers/me', async (request, response) => {
+    const input = lockerRequestSchema.parse(request.body);
+    const locker = await saveLocker(requirePool(), request.visitorId, input);
+    return response.status(200).set('Cache-Control', 'no-store').json(locker);
+  });
+
+  app.get('/api/v1/lockers/me', async (request, response) => {
+    const locker = await findLocker(requirePool(), request.visitorId);
+    response.set('Cache-Control', 'no-store');
+    if (!locker) {
+      return sendError(response, 404, {
+        code: 'LOCKER_NOT_FOUND',
+        message: 'You have no locker yet',
+      });
+    }
+    return response.status(200).json(locker);
+  });
+
+  // Runs the same SELECT for someone else's id under YOUR RLS context. Postgres filters the row out;
+  // the response never contains anything about the other visitor, whether or not their locker exists.
+  app.get('/api/v1/lockers/peek/:otherVisitorId', async (request, response) => {
+    const { otherVisitorId } = peekParamsSchema.parse(request.params);
+    if (otherVisitorId === request.visitorId) {
+      return sendError(response, 400, {
+        code: 'OWN_LOCKER',
+        message: 'That is your own id: use GET /api/v1/lockers/me',
+      });
+    }
+    const { rowsReturned, demo } = await peekLocker(
+      requirePool(),
+      request.visitorId,
+      otherVisitorId
+    );
+    // RLS can only ever return the caller's own rows, so a foreign id always yields zero. Fail closed otherwise.
+    if (rowsReturned !== 0) throw new Error('Row-Level Security did not filter a foreign locker');
+    const body: PeekResponse = {
+      found: false,
+      rowsReturned: 0,
+      code: 'RLS_FILTERED',
+      explanation:
+        "Row-Level Security limits every query to the rows whose visitor_id matches your key (app.visitor_id), so another visitor's locker is invisible to you, even if it exists.",
+      demo,
+    };
+    return response.status(200).set('Cache-Control', 'no-store').json(body);
+  });
 
   app.get('/api/v1/gate', (request, response) => {
     // Report what THIS API sent (helmet ran above), read back from the response. Never echo request headers.
@@ -131,6 +207,12 @@ const errorHandler: ErrorRequestHandler = (error: unknown, request, response, ne
       })),
     });
   }
+  if (error instanceof DatabaseUnavailableError) {
+    return sendError(response, 503, {
+      code: 'DATABASE_UNAVAILABLE',
+      message: 'The database is not configured',
+    });
+  }
   const type = (error as { type?: unknown } | null)?.type;
   if (type === 'entity.too.large') {
     return sendError(response, 413, {
@@ -147,3 +229,5 @@ const errorHandler: ErrorRequestHandler = (error: unknown, request, response, ne
   request.log.error({ err: error, requestId: request.id }, 'request failed');
   sendError(response, 500, { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' });
 };
+
+class DatabaseUnavailableError extends Error {}

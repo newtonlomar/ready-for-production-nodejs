@@ -12,8 +12,9 @@ ALTER TABLE lockers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lockers FORCE ROW LEVEL SECURITY;
 
 -- The app sets app.visitor_id per transaction (set_config(..., true)). Unset => NULL => no rows.
+-- NULLIF: after a transaction-local set_config the pooled session keeps an EMPTY string, and ''::uuid would error.
 CREATE POLICY visitor_isolation ON lockers
-  USING (visitor_id = current_setting('app.visitor_id', true)::uuid)
-  WITH CHECK (visitor_id = current_setting('app.visitor_id', true)::uuid);
+  USING (visitor_id = NULLIF(current_setting('app.visitor_id', true), '')::uuid)
+  WITH CHECK (visitor_id = NULLIF(current_setting('app.visitor_id', true), '')::uuid);
 
 GRANT SELECT, INSERT, UPDATE ON lockers TO park_app;

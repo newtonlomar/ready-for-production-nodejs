@@ -1,6 +1,10 @@
 import {
   apiErrorSchema,
   gateResponseSchema,
+  lockerRequestSchema,
+  lockerResponseSchema,
+  peekResponseSchema,
+  readinessResponseSchema,
   ticketRequestSchema,
   ticketResponseSchema,
 } from '@rfp-park/shared';
@@ -53,6 +57,55 @@ export function buildOpenApiDocument(): JsonSchema {
           responses: { '200': { description: 'Gate report', content: json('GateResponse') } },
         },
       },
+      '/ready': {
+        get: {
+          summary: 'Readiness probe (database)',
+          responses: {
+            '200': { description: 'Ready', content: json('ReadinessResponse') },
+            '503': { description: 'A dependency is down', content: json('ReadinessResponse') },
+          },
+        },
+      },
+      '/api/v1/lockers/me': {
+        put: {
+          summary: 'Save my locker (car color and nickname)',
+          description:
+            'Upserts the locker of the visitor in the signed rfp_vid cookie, under Row-Level Security.',
+          requestBody: { required: true, content: json('LockerRequest') },
+          responses: {
+            '200': { description: 'Locker saved', content: json('LockerResponse') },
+            '400': errorResponse('Validation failed'),
+            '503': errorResponse('Database unavailable'),
+          },
+        },
+        get: {
+          summary: 'Open my locker',
+          responses: {
+            '200': { description: 'My locker', content: json('LockerResponse') },
+            '404': errorResponse('No locker yet'),
+            '503': errorResponse('Database unavailable'),
+          },
+        },
+      },
+      '/api/v1/lockers/peek/{otherVisitorId}': {
+        get: {
+          summary: "Try to open another visitor's locker",
+          description: 'Always empty: Row-Level Security filters rows that are not yours.',
+          parameters: [
+            {
+              name: 'otherVisitorId',
+              in: 'path',
+              required: true,
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          responses: {
+            '200': { description: 'Filtered by RLS', content: json('PeekResponse') },
+            '400': errorResponse('Invalid id'),
+            '503': errorResponse('Database unavailable'),
+          },
+        },
+      },
       '/api/v1/tickets': {
         post: {
           summary: 'Ticket Booth: issue a ticket',
@@ -69,6 +122,10 @@ export function buildOpenApiDocument(): JsonSchema {
       schemas: {
         ApiError: toSchema(apiErrorSchema, 'output'),
         GateResponse: toSchema(gateResponseSchema, 'output'),
+        LockerRequest: toSchema(lockerRequestSchema, 'input'),
+        LockerResponse: toSchema(lockerResponseSchema, 'output'),
+        PeekResponse: toSchema(peekResponseSchema, 'output'),
+        ReadinessResponse: toSchema(readinessResponseSchema, 'output'),
         TicketRequest: toSchema(ticketRequestSchema, 'input'),
         TicketResponse: toSchema(ticketResponseSchema, 'output'),
       },

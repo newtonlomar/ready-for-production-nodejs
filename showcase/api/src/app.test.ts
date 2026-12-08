@@ -117,8 +117,11 @@ describe('API docs', () => {
     expect(response.body.openapi).toBe('3.1.0');
     expect(Object.keys(response.body.paths).sort()).toEqual([
       '/api/v1/gate',
+      '/api/v1/lockers/me',
+      '/api/v1/lockers/peek/{otherVisitorId}',
       '/api/v1/tickets',
       '/health',
+      '/ready',
     ]);
     expect(response.body.components.schemas.TicketRequest.properties.rideCount).toMatchObject({
       minimum: 1,
