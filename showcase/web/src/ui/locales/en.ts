@@ -196,8 +196,26 @@ export const en = {
         'If Redis is down this route fails closed (503): the demo exists to show the limit.',
       ],
     },
+    wristband: {
+      what: 'A wristband proves you are in. At the VIP rope the guard makes two checks: who are you (authentication, 401) and may you enter (authorization, 403). Here you get a real account: your password is hashed with scrypt, and a session cookie is your wristband.',
+      tools: ['scrypt', 'Sessions', 'HttpOnly cookies', 'Authorization'],
+      how: [
+        'Passwords are never stored, only a salted scrypt hash that is slow on purpose, so every guess is expensive.',
+        'The session lives in Redis; the browser holds only a random id in a cookie flagged HttpOnly, SameSite=Lax and, on HTTPS, Secure.',
+        'Changing privilege (guest to VIP) asks for the password again and issues a NEW session id, so a planted or stolen id cannot be upgraded (session fixation).',
+        'Login says "wrong username or password" in both cases, so nobody can learn which usernames exist.',
+        'Five wrong guesses per username every 15 minutes, then 429: brute force becomes too slow to matter.',
+      ],
+    },
   } satisfies Record<
-    'main-gate' | 'ticket-booth' | 'park-map' | 'lockers' | 'locker-keys' | 'popcorn' | 'turnstile',
+    | 'main-gate'
+    | 'ticket-booth'
+    | 'park-map'
+    | 'lockers'
+    | 'locker-keys'
+    | 'popcorn'
+    | 'turnstile'
+    | 'wristband',
     StationText
   >,
   links: {
@@ -219,6 +237,12 @@ export const en = {
     ratelimitHeaders: 'IETF: RateLimit header fields',
     repoPopcorn: 'Repo: showcase/api/src/popcorn.ts',
     repoRateLimit: 'Repo: showcase/api/src/redis/rate-limit.ts',
+    owaspPassword: 'OWASP: password storage',
+    owaspSession: 'OWASP: session management',
+    mdn401: 'MDN: 401 Unauthorized',
+    mdn403: 'MDN: 403 Forbidden',
+    mdnCookies: 'MDN: using HTTP cookies',
+    repoAuth: 'Repo: showcase/api/src/auth',
     swagger: 'Swagger UI',
   },
   demo: {
@@ -407,6 +431,87 @@ export const en = {
       reset: 'RateLimit-Reset',
       retryAfter: 'Retry-After',
       seconds: '{n} s',
+    },
+    wristband: {
+      statusNone: 'No wristband yet',
+      statusGuest: '{name}: guest wristband',
+      statusVip: '{name}: VIP wristband',
+      logout: 'Take it off (log out)',
+      loggedOut: 'Wristband removed. You are a stranger again.',
+      step1: 'Try the VIP lounge',
+      step2: 'Get a wristband',
+      step3: 'Upgrade to VIP',
+      step4: 'Guess the password',
+      lounge: 'Try the VIP lounge',
+      r401Title: '401: who are you?',
+      r401Text:
+        'You showed no wristband. 401 means authentication failed: the server does not know who you are.',
+      r403Title: '403: I know you, but you cannot enter',
+      r403Text:
+        'Your guest wristband is real, but it is not VIP. 403 means authorization failed: the server knows who you are and says no.',
+      r200Title: 'Welcome to the VIP lounge',
+      username: 'Username',
+      usernamePlaceholder: 'captain_zoom',
+      password: 'Password',
+      hintLength: 'At least 12 characters',
+      hintCommon: 'Not a very common password',
+      hintUsername: 'Does not contain your username',
+      policyNote: 'These are hints from the browser. The server makes the real decision.',
+      register: 'Get my wristband',
+      alreadyHave:
+        'This browser already has a wristband. Take it off first to register another one.',
+      issuedTitle: 'Wristband issued',
+      hashTitle: 'What the database stores instead of your password',
+      partAlgo: 'Algorithm',
+      partAlgoText: 'scrypt, a memory-hard password hash',
+      partCost: 'Cost N / r / p',
+      partCostText: 'how much memory and work each guess needs',
+      partSalt: 'Salt',
+      partSaltText: 'random per account, so equal passwords look different',
+      partKey: 'Key',
+      partKeyText: 'the derived result: the only thing compared at login',
+      hashNote: 'Hashing took {ms} ms. Slow on purpose: an attacker pays the same for every guess.',
+      cookieTitle: 'Your wristband: the session cookie',
+      ttl: 'Valid for {hours} h.',
+      flagHttpOnly: 'JavaScript on the page cannot read it, so an injected script cannot steal it.',
+      flagSameSite:
+        'Other sites cannot send it with a POST, which blocks cross-site forgery (CSRF).',
+      flagSecure: 'Only sent over HTTPS.',
+      flagPath: 'Only sent to /api, never with page or image requests.',
+      proofTitle: 'Prove it: can JavaScript see the cookie?',
+      proofContains: 'document.cookie contains rfp_sid:',
+      proofValue: 'document.cookie is:',
+      proofEmpty: '(empty)',
+      upgradePassword: 'Your password again',
+      upgrade: 'Upgrade to VIP',
+      upgradeWhy:
+        'A privilege change asks for the password again and rotates the session id, so an id planted by an attacker (session fixation) can never become VIP.',
+      needWristband: 'Get a wristband first.',
+      upgradedTitle: 'VIP wristband: session id rotated',
+      game: 'The server allows 5 wrong guesses per username every 15 minutes. The 6th gets 429.',
+      gameNote: 'The target is a decoy account, so your own wristband is never locked out.',
+      guess: 'Guess',
+      guessLabel: 'Password guess',
+      target: 'Target account',
+      attempts: 'Wrong guesses: {n}/5',
+      wrongTitle: '401: wrong username or password',
+      blockedTitle: '429: locked out',
+      blockedText:
+        'Too many wrong guesses for this account. Brute force now costs a 15 minute wait for every five tries.',
+      showMe: 'Show me',
+      showing: 'Guessing...',
+      compare: 'Compare: real vs made-up username',
+      compareTitle: 'The same answer for everyone',
+      compareText:
+        'A real username with a wrong password and a made-up username get the same message, so nobody can learn which usernames exist.',
+      compareReal: 'Your username',
+      compareFake: 'Made-up username',
+      compareNeed: 'Register first, then compare with a real username.',
+      seen401: 'Saw 401',
+      seen403: 'Saw 403',
+      seen200: 'Saw 200',
+      unavailable: 'Sign-in is unavailable right now. Try again in a moment.',
+      busy: 'The hashing machine is busy. Try again in a moment.',
     },
     map: {
       open: 'Open the map (/docs)',

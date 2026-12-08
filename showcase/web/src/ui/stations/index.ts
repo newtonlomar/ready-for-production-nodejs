@@ -6,6 +6,7 @@ import { createPopcorn } from './popcorn.js';
 import { createParkMap } from './park-map.js';
 import { createTicketBooth } from './ticket-booth.js';
 import { createTurnstile } from './turnstile.js';
+import { createWristband } from './wristband.js';
 import type { StationModule } from './types.js';
 
 /** Registry of implemented stations. Each call returns a fresh instance (panel and text mode may both render one). */
@@ -17,6 +18,7 @@ const FACTORIES: Partial<Record<StationId, () => StationModule>> = {
   'locker-keys': createLockerKeys,
   popcorn: createPopcorn,
   turnstile: createTurnstile,
+  wristband: createWristband,
 };
 
 export function createStationModule(id: StationId): StationModule | null {
