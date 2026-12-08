@@ -82,6 +82,8 @@ export const lockerResponseSchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   demo: lockerDemoSchema,
+  /** Present on PUT: true when the cached popcorn leaderboard batch was thrown away because data changed. */
+  popcornBatchDiscarded: z.boolean().optional(),
 });
 export type LockerResponse = z.infer<typeof lockerResponseSchema>;
 
@@ -98,6 +100,28 @@ export type PeekResponse = z.infer<typeof peekResponseSchema>;
 export const PARK_MASCOT_VISITOR_ID = '00000000-0000-4000-8000-00000000c0de';
 
 export const peekParamsSchema = z.object({ otherVisitorId: z.uuid() });
+
+export const popcornEntrySchema = z.object({
+  carColor: z.string(),
+  lockers: z.number().int().min(0),
+});
+export type PopcornEntry = z.infer<typeof popcornEntrySchema>;
+
+export const popcornResponseSchema = z.object({
+  data: z.array(popcornEntrySchema),
+  demo: z.object({
+    /** MISS: computed and stored. HIT: served from Redis. BYPASS: Redis unavailable, answered from PostgreSQL. */
+    cache: z.enum(['MISS', 'HIT', 'BYPASS']),
+    /** Seconds the batch stays fresh (null on BYPASS: nothing is cached). */
+    ttlRemainingSeconds: z.number().int().min(0).nullable(),
+    /** What the database query cost when the batch was made, so a HIT can show what it saved. */
+    sourceMs: z.number(),
+    /** This request, end to end. */
+    totalMs: z.number(),
+    key: z.string(),
+  }),
+});
+export type PopcornResponse = z.infer<typeof popcornResponseSchema>;
 
 /** Turnstile: 5 passes per 10 seconds per visitor. */
 export const TURNSTILE_LIMIT = 5;

@@ -26,7 +26,8 @@ import { checkDatabase, findLocker, peekLocker, saveLocker } from './db/lockers.
 import { createPool } from './db/pool.js';
 import { createDocsRouter } from './docs.js';
 import { type RedisLike, checkRedis } from './redis/client.js';
-import { rateLimit } from './redis/rate-limit.js';
+import { rateLimit, setRateLimitHeaders } from './redis/rate-limit.js';
+import { createPopcorn, discardPopcornBatch } from './popcorn.js';
 import { visitorIdentity } from './visitor.js';
 
 /** Per-IP budget for all of /api. Generous for people, small for scripts. */
@@ -52,6 +53,7 @@ export function createApp(
     if (!pool) throw new DatabaseUnavailableError();
     return pool;
   };
+  const popcorn = createPopcorn({ getPool: requirePool, redis });
   const logger = pino({
     level: config.LOG_LEVEL,
     redact: ['req.headers.authorization', 'req.headers.cookie'],
@@ -82,6 +84,7 @@ export function createApp(
       exposedHeaders: [
         'X-Request-Id',
         'Server-Timing',
+        'X-Cache',
         'Retry-After',
         'RateLimit-Limit',
         'RateLimit-Remaining',
@@ -130,7 +133,12 @@ export function createApp(
   app.put('/api/v1/lockers/me', async (request, response) => {
     const input = lockerRequestSchema.parse(request.body);
     const locker = await saveLocker(requirePool(), request.visitorId, input);
-    return response.status(200).set('Cache-Control', 'no-store').json(locker);
+    // The leaderboard counts lockers by color, so a saved locker makes the cached batch stale: throw it away.
+    const popcornBatchDiscarded = await discardPopcornBatch(redis);
+    return response
+      .status(200)
+      .set('Cache-Control', 'no-store')
+      .json({ ...locker, popcornBatchDiscarded });
   });
 
   app.get('/api/v1/lockers/me', async (request, response) => {
@@ -171,6 +179,27 @@ export function createApp(
       demo,
     };
     return response.status(200).set('Cache-Control', 'no-store').json(body);
+  });
+
+  app.get('/api/v1/popcorn/leaderboard', async (request, response) => {
+    const outcome = await popcorn(request.ip ?? 'unknown');
+    response.set('Cache-Control', 'no-store');
+    if (outcome.kind === 'rate-limited') {
+      setRateLimitHeaders(response, outcome.budget);
+      response.set('Retry-After', String(outcome.budget.resetSeconds));
+      return sendError(response, 429, {
+        code: 'POPCORN_BUDGET_EXCEEDED',
+        message: `The popcorn machine is cooling down: try again in ${outcome.budget.resetSeconds} seconds`,
+      });
+    }
+    if (outcome.kind === 'busy') {
+      response.set('Retry-After', '2');
+      return sendError(response, 503, {
+        code: 'POPCORN_BUSY',
+        message: 'A fresh batch is still popping: try again in a moment',
+      });
+    }
+    return response.status(200).set('X-Cache', outcome.body.demo.cache).json(outcome.body);
   });
 
   // FAIL CLOSED: the demo IS the limit. If Redis is down we can not count, so the route answers 503 instead of

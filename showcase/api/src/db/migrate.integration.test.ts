@@ -24,9 +24,14 @@ suite('migrations (PostgreSQL)', () => {
     try {
       const again = await migrate(admin, undefined, database.appPassword);
       expect(again.applied).toEqual([]);
-      expect(again.skipped).toEqual(['000_roles.sql', '001_lockers.sql', '002_mascot_locker.sql']);
+      expect(again.skipped).toEqual([
+        '000_roles.sql',
+        '001_lockers.sql',
+        '002_mascot_locker.sql',
+        '003_popcorn_leaderboard.sql',
+      ]);
       const { rows } = await admin.query('SELECT count(*)::int AS n FROM schema_migrations');
-      expect(rows[0].n).toBe(3);
+      expect(rows[0].n).toBe(4);
     } finally {
       await admin.end();
     }
@@ -41,13 +46,27 @@ suite('migrations (PostgreSQL)', () => {
       );
       expect(table.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
       const policy = await admin.query(
-        "SELECT polname FROM pg_policy WHERE polrelid = 'lockers'::regclass"
+        "SELECT polname, polroles = '{0}'::oid[] AS everyone FROM pg_policy WHERE polrelid = 'lockers'::regclass ORDER BY polname"
       );
-      expect(policy.rows).toEqual([{ polname: 'visitor_isolation' }]);
+      // owner_aggregate is scoped to the migrating role only: it never applies to park_api
+      expect(policy.rows).toEqual([
+        { polname: 'owner_aggregate', everyone: false },
+        { polname: 'visitor_isolation', everyone: true },
+      ]);
       const role = await admin.query(
         "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'park_api'"
       );
       expect(role.rows[0]).toEqual({ rolsuper: false, rolbypassrls: false });
+      // the aggregate door: park_api may call it, yet still sees only its own rows through the table
+      const app = new pg.Client({ connectionString: database.appUrl });
+      await app.connect();
+      try {
+        const counts = await app.query('SELECT car_color, lockers FROM park_color_counts()');
+        expect(counts.rows).toEqual([{ car_color: '#ffb3a7', lockers: 1 }]); // the mascot, invisible by SELECT
+        expect((await app.query('SELECT * FROM lockers')).rowCount).toBe(0);
+      } finally {
+        await app.end();
+      }
     } finally {
       await admin.end();
     }

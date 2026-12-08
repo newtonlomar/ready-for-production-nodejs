@@ -4,6 +4,7 @@ import {
   lockerRequestSchema,
   lockerResponseSchema,
   peekResponseSchema,
+  popcornResponseSchema,
   readinessResponseSchema,
   ticketRequestSchema,
   turnstilePassResponseSchema,
@@ -114,6 +115,26 @@ export function buildOpenApiDocument(): JsonSchema {
           },
         },
       },
+      '/api/v1/popcorn/leaderboard': {
+        get: {
+          summary: 'Popcorn Stand: lockers per car color, cached in Redis (cache-aside, TTL 30 s)',
+          description:
+            'Deliberately slow query (about 1.8 s) so the cache is visible. X-Cache is MISS, HIT or BYPASS (Redis down). Updating a locker discards the cached batch. MISS is limited to 6 per minute per IP; concurrent MISSes share one query (single-flight).',
+          responses: {
+            '200': {
+              description: 'The leaderboard',
+              headers: { 'X-Cache': { schema: { enum: ['MISS', 'HIT', 'BYPASS'] } } },
+              content: json('PopcornResponse'),
+            },
+            '429': {
+              description: 'Heavy-query budget spent',
+              headers: { 'Retry-After': secondsHeader, ...rateLimitHeaders },
+              content: json('ApiError'),
+            },
+            '503': errorResponse('Database unavailable, or a fresh batch is still being made'),
+          },
+        },
+      },
       '/api/v1/turnstile/pass': {
         post: {
           summary: 'Turnstile: pass through (5 per 10 seconds per visitor)',
@@ -153,6 +174,7 @@ export function buildOpenApiDocument(): JsonSchema {
         LockerRequest: toSchema(lockerRequestSchema, 'input'),
         LockerResponse: toSchema(lockerResponseSchema, 'output'),
         PeekResponse: toSchema(peekResponseSchema, 'output'),
+        PopcornResponse: toSchema(popcornResponseSchema, 'output'),
         ReadinessResponse: toSchema(readinessResponseSchema, 'output'),
         TicketRequest: toSchema(ticketRequestSchema, 'input'),
         TicketResponse: toSchema(ticketResponseSchema, 'output'),
