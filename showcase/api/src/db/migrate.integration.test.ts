@@ -29,9 +29,10 @@ suite('migrations (PostgreSQL)', () => {
         '001_lockers.sql',
         '002_mascot_locker.sql',
         '003_popcorn_leaderboard.sql',
+        '004_wristbands.sql',
       ]);
       const { rows } = await admin.query('SELECT count(*)::int AS n FROM schema_migrations');
-      expect(rows[0].n).toBe(4);
+      expect(rows[0].n).toBe(5);
     } finally {
       await admin.end();
     }
