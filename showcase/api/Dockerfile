@@ -19,6 +19,8 @@ COPY package.json package-lock.json ./
 COPY showcase/shared/package.json showcase/shared/package.json
 COPY showcase/api/package.json showcase/api/package.json
 RUN npm ci --omit=dev --ignore-scripts -w @rfp-park/api -w @rfp-park/shared && npm cache clean --force
+# The runtime never needs npm/corepack; removing them drops bundled tar and other vulnerable deps.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY --from=build /app/showcase/shared/dist showcase/shared/dist
 COPY --from=build /app/showcase/api/dist showcase/api/dist
 COPY showcase/api/public showcase/api/public
