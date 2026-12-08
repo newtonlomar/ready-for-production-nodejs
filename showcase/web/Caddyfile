@@ -2,6 +2,13 @@
 	admin off
 	auto_https off
 	persist_config off
+
+	# Only the host proxy can reach :8080 (NodePort bound to loopback, compose port bound to 127.0.0.1), so trusting
+	# private-range peers is safe and lets the real client IP in X-Forwarded-For survive to the api's rate limits.
+	# Never expose :8080 publicly while this is set.
+	servers {
+		trusted_proxies static private_ranges
+	}
 }
 
 :8080 {
