@@ -123,6 +123,59 @@ export const popcornResponseSchema = z.object({
 });
 export type PopcornResponse = z.infer<typeof popcornResponseSchema>;
 
+export const roleSchema = z.enum(['guest', 'vip']);
+export type Role = z.infer<typeof roleSchema>;
+
+/** Lowercase letters, digits and underscore, 3 to 20 characters. */
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9_]{3,20}$/, 'Use 3 to 20 characters: letters, digits and underscore');
+
+/** Length rules and the common-password list live in the API; here only a hard bound for the wire format. */
+const passwordInput = z.string().min(1).max(128).normalize('NFKC');
+
+export const registerRequestSchema = z.object({
+  username: usernameSchema,
+  password: passwordInput,
+});
+export type RegisterRequest = z.infer<typeof registerRequestSchema>;
+
+/** Login accepts any username text: an unknown or malformed name must look exactly like a wrong password. */
+export const loginRequestSchema = z.object({
+  username: z.string().trim().toLowerCase().max(64),
+  password: passwordInput,
+});
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
+export const upgradeRequestSchema = z.object({ password: passwordInput });
+export type UpgradeRequest = z.infer<typeof upgradeRequestSchema>;
+
+/** What the lesson shows about how the credential and the session are protected (never real secrets). */
+export const wristbandDemoSchema = z.object({
+  /** Structure of the stored hash, with salt and key replaced by placeholders. */
+  hashFormat: z.string(),
+  /** How long hashing or verifying took (scrypt is slow on purpose). */
+  hashMs: z.number(),
+  sessionTtlSeconds: z.number().int(),
+  cookieFlags: z.array(z.string()),
+});
+export type WristbandDemo = z.infer<typeof wristbandDemoSchema>;
+
+export const wristbandResponseSchema = z.object({
+  username: z.string(),
+  role: roleSchema,
+  demo: wristbandDemoSchema,
+});
+export type WristbandResponse = z.infer<typeof wristbandResponseSchema>;
+
+export const meResponseSchema = z.object({ username: z.string(), role: roleSchema });
+export type MeResponse = z.infer<typeof meResponseSchema>;
+
+export const loungeResponseSchema = z.object({ message: z.string() });
+export type LoungeResponse = z.infer<typeof loungeResponseSchema>;
+
 /** Turnstile: 5 passes per 10 seconds per visitor. */
 export const TURNSTILE_LIMIT = 5;
 export const TURNSTILE_WINDOW_SECONDS = 10;

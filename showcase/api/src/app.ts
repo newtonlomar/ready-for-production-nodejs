@@ -23,6 +23,9 @@ import { type Config, loadConfig } from './config.js';
 import type pg from 'pg';
 import { checkDatabase, findLocker, peekLocker, saveLocker } from './db/lockers.js';
 import { createPool } from './db/pool.js';
+import { csrfGuard } from './auth/csrf.js';
+import { HashingBusyError } from './auth/password.js';
+import { createAuthRouter } from './auth/routes.js';
 import { sendError } from './http.js';
 import { createDocsRouter } from './docs.js';
 import { type RedisLike, checkRedis } from './redis/client.js';
@@ -56,7 +59,13 @@ export function createApp(
   const popcorn = createPopcorn({ getPool: requirePool, redis });
   const logger = pino({
     level: config.LOG_LEVEL,
-    redact: ['req.headers.authorization', 'req.headers.cookie'],
+    redact: [
+      'req.headers.authorization',
+      'req.headers.cookie',
+      'res.headers["set-cookie"]',
+      'req.body.password',
+      'body.password',
+    ],
   });
   // In-memory store: enough for Zone 1. Zone 2 replaces it with PostgreSQL.
   // Bounded so a public endpoint cannot grow memory without limit.
@@ -111,6 +120,8 @@ export function createApp(
   );
   app.use(express.json({ limit: '16kb', type: 'application/json' }));
   app.use('/api', visitorIdentity(config.cookieSecret));
+  app.use('/api', csrfGuard(config.corsOrigins));
+  app.use('/api/v1', createAuthRouter({ redis, getPool: requirePool }));
 
   app.use(createDocsRouter());
 
@@ -299,6 +310,13 @@ const errorHandler: ErrorRequestHandler = (error: unknown, request, response, ne
     return sendError(response, 503, {
       code: 'DATABASE_UNAVAILABLE',
       message: 'The database is not configured',
+    });
+  }
+  if (error instanceof HashingBusyError) {
+    response.set('Retry-After', '2');
+    return sendError(response, 503, {
+      code: 'SERVER_BUSY',
+      message: 'Too many sign-ins in progress: try again in a moment',
     });
   }
   const type = (error as { type?: unknown } | null)?.type;

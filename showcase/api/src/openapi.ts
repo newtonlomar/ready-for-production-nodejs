@@ -1,4 +1,10 @@
 import {
+  loginRequestSchema,
+  loungeResponseSchema,
+  meResponseSchema,
+  registerRequestSchema,
+  upgradeRequestSchema,
+  wristbandResponseSchema,
   apiErrorSchema,
   gateResponseSchema,
   lockerRequestSchema,
@@ -155,6 +161,79 @@ export function buildOpenApiDocument(): JsonSchema {
           },
         },
       },
+      '/api/v1/wristband/register': {
+        post: {
+          summary: 'Wristband Station: register (guest wristband) and start a session',
+          description:
+            'Password 12 to 128 characters, not common, not containing the username. Hashed with scrypt. Sets the HttpOnly rfp_sid session cookie. Needs an allowed Origin (CSRF). Fails closed (503) when Redis is down.',
+          requestBody: { required: true, content: json('RegisterRequest') },
+          responses: {
+            '201': { description: 'Registered', content: json('WristbandResponse') },
+            '400': errorResponse('Validation failed or weak password'),
+            '403': errorResponse('CSRF_REJECTED'),
+            '409': errorResponse('Username taken'),
+            '429': errorResponse('Too many attempts'),
+            '503': errorResponse('Sign-in unavailable'),
+          },
+        },
+      },
+      '/api/v1/wristband/login': {
+        post: {
+          summary: 'Log in. Wrong user and wrong password are indistinguishable',
+          description:
+            'Limited to 5 attempts per 15 minutes per IP and username, 20 per IP. A new session id is issued.',
+          requestBody: { required: true, content: json('LoginRequest') },
+          responses: {
+            '200': { description: 'Logged in', content: json('WristbandResponse') },
+            '401': errorResponse('INVALID_CREDENTIALS'),
+            '403': errorResponse('CSRF_REJECTED'),
+            '429': errorResponse('Too many attempts'),
+            '503': errorResponse('Sign-in unavailable'),
+          },
+        },
+      },
+      '/api/v1/wristband/logout': {
+        post: {
+          summary: 'Log out: the session is deleted server side',
+          responses: {
+            '204': { description: 'Logged out' },
+            '403': errorResponse('CSRF_REJECTED'),
+            '503': errorResponse('Sign-in unavailable'),
+          },
+        },
+      },
+      '/api/v1/wristband/me': {
+        get: {
+          summary: 'Who am I',
+          responses: {
+            '200': { description: 'Current wristband', content: json('MeResponse') },
+            '401': errorResponse('Not signed in'),
+            '503': errorResponse('Sign-in unavailable'),
+          },
+        },
+      },
+      '/api/v1/wristband/upgrade': {
+        post: {
+          summary: 'Upgrade to a VIP wristband (re-enter the password); the session id is rotated',
+          requestBody: { required: true, content: json('UpgradeRequest') },
+          responses: {
+            '200': { description: 'Upgraded', content: json('WristbandResponse') },
+            '401': errorResponse('Not signed in, or wrong password'),
+            '403': errorResponse('CSRF_REJECTED'),
+            '429': errorResponse('Too many attempts'),
+          },
+        },
+      },
+      '/api/v1/vip/lounge': {
+        get: {
+          summary: 'VIP lounge: 401 without a session, 403 for guests, 200 for VIPs',
+          responses: {
+            '200': { description: 'Welcome', content: json('LoungeResponse') },
+            '401': errorResponse('Not signed in'),
+            '403': errorResponse('Guests are not allowed'),
+          },
+        },
+      },
       '/api/v1/tickets': {
         post: {
           summary: 'Ticket Booth: issue a ticket',
@@ -175,6 +254,12 @@ export function buildOpenApiDocument(): JsonSchema {
         LockerResponse: toSchema(lockerResponseSchema, 'output'),
         PeekResponse: toSchema(peekResponseSchema, 'output'),
         PopcornResponse: toSchema(popcornResponseSchema, 'output'),
+        LoginRequest: toSchema(loginRequestSchema, 'input'),
+        LoungeResponse: toSchema(loungeResponseSchema, 'output'),
+        MeResponse: toSchema(meResponseSchema, 'output'),
+        RegisterRequest: toSchema(registerRequestSchema, 'input'),
+        UpgradeRequest: toSchema(upgradeRequestSchema, 'input'),
+        WristbandResponse: toSchema(wristbandResponseSchema, 'output'),
         ReadinessResponse: toSchema(readinessResponseSchema, 'output'),
         TicketRequest: toSchema(ticketRequestSchema, 'input'),
         TicketResponse: toSchema(ticketResponseSchema, 'output'),

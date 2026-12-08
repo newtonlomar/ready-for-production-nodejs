@@ -92,9 +92,19 @@ export function cookieFlags(secure: boolean): string[] {
   return ['HttpOnly', 'SameSite=Lax', ...(secure ? ['Secure'] : []), 'Path=/api'];
 }
 
+/** Adds the session cookie, replacing any `rfp_sid` already queued on this response (slide, then rotate). */
+function putSessionCookie(response: Response, cookie: string): void {
+  const header = response.getHeader('Set-Cookie');
+  const queued = header === undefined ? [] : Array.isArray(header) ? header : [String(header)];
+  response.setHeader('Set-Cookie', [
+    ...queued.filter((entry) => !entry.startsWith(`${SESSION_COOKIE}=`)),
+    cookie,
+  ]);
+}
+
 export function setSessionCookie(request: Request, response: Response, sessionId: string): void {
-  response.append(
-    'Set-Cookie',
+  putSessionCookie(
+    response,
     [
       `${SESSION_COOKIE}=${sessionId}`,
       `Max-Age=${SESSION_TTL_SECONDS}`,
@@ -104,8 +114,8 @@ export function setSessionCookie(request: Request, response: Response, sessionId
 }
 
 export function clearSessionCookie(request: Request, response: Response): void {
-  response.append(
-    'Set-Cookie',
+  putSessionCookie(
+    response,
     [`${SESSION_COOKIE}=`, 'Max-Age=0', ...cookieFlags(request.secure)].join('; ')
   );
 }

@@ -129,6 +129,12 @@ describe('API docs', () => {
       '/api/v1/popcorn/leaderboard',
       '/api/v1/tickets',
       '/api/v1/turnstile/pass',
+      '/api/v1/vip/lounge',
+      '/api/v1/wristband/login',
+      '/api/v1/wristband/logout',
+      '/api/v1/wristband/me',
+      '/api/v1/wristband/register',
+      '/api/v1/wristband/upgrade',
       '/health',
       '/ready',
     ]);
