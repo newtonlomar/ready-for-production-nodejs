@@ -7,10 +7,10 @@
     "node": ">=24.23.0 <25"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "dev": "npm run build -w @rfp-park/shared && vite",
+    "build": "npm run build -w @rfp-park/shared && tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "npm run build -w @rfp-park/shared && tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "three": "0.187.0"
