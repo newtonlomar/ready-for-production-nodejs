@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import { sseEvent } from './sse.js';
 describe('sseEvent', () => {
   it('encodes a framed event', () =>
