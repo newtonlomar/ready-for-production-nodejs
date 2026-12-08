@@ -215,7 +215,9 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
   // Debug: `?anim=<station>:<name>` triggers a station animation shortly after start.
   const animParam = params.get('anim');
   if (animParam) {
-    const [id, name] = animParam.split(':');
+    const cut = animParam.indexOf(':');
+    const id = animParam.slice(0, cut);
+    const name = animParam.slice(cut + 1);
     if (id && name) setTimeout(() => stations.play(id as StationId, name), 400);
   }
 

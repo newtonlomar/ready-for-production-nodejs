@@ -14,6 +14,7 @@ export const STATION_ANIMATIONS = {
     retry: 'coaster-retry',
     done: 'coaster-done',
   },
+  'ferris-wheel': { event: 'gondola-event' },
   wristband: { issued: 'wristband-issued', vipOpen: 'vip-open', vipDenied: 'vip-denied' },
 } as const;
 
@@ -22,3 +23,12 @@ export type AnimatedStationId = keyof typeof STATION_ANIMATIONS;
 /** Union of the animation names of one station, or of all stations when omitted. */
 export type StationAnimationName<K extends AnimatedStationId = AnimatedStationId> =
   (typeof STATION_ANIMATIONS)[K][keyof (typeof STATION_ANIMATIONS)[K]];
+
+/** Parametrised animation names (`gondolas:3`, `striker:72`, `pods:5/8`, ...). */
+export type ParamAnimationName =
+  | `gondolas:${number}`
+  | `striker:${number}`
+  | `container-highlight:${number}`
+  | `pods:${number}/${number}`
+  | `pipeline:${number}`
+  | 'pipeline:fail';

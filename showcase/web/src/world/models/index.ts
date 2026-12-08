@@ -1,4 +1,5 @@
 import type { StationId } from '../../contracts.js';
+import { createFerrisWheel } from './ferris-wheel.js';
 import { createLockerKeys } from './locker-keys.js';
 import { createLockers } from './lockers.js';
 import { createPopcorn } from './popcorn.js';
@@ -15,4 +16,5 @@ export const MODELS: Partial<Record<StationId, ModelFactory>> = {
   turnstile: createTurnstile,
   wristband: createWristband,
   'roller-coaster': createRollerCoaster,
+  'ferris-wheel': createFerrisWheel,
 };
