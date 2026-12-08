@@ -506,11 +506,7 @@ export function createStations(): Stations {
           0.09,
           2.2,
           {
-            p: [
-              side * (ROAD_HALF_WIDTH + 0.4 + (lateral - ROAD_HALF_WIDTH - 1.2) / 2),
-              0.045,
-              0,
-            ],
+            p: [side * (ROAD_HALF_WIDTH + 0.4 + (lateral - ROAD_HALF_WIDTH - 1.2) / 2), 0.045, 0],
           },
           0.04
         )
