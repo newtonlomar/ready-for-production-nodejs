@@ -47,15 +47,49 @@ jobs:
           tags: |
             type=sha,prefix=sha-,format=short
             type=raw,value=latest,enable={{is_default_branch}}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # Build and load locally first so nothing is pushed unless the scan passes.
+      - name: Build (load only)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: showcase/${{ matrix.name }}/Dockerfile
           platforms: linux/amd64
-          push: ${{ github.event_name != 'pull_request' }}
+          load: true
+          push: false
+          tags: ${{ env.IMAGE }}:scan
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=park-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=park-${{ matrix.name }}
+      - name: Trivy scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:scan
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          output: trivy-${{ matrix.name }}.txt
+      - name: Trivy summary
+        if: always()
+        run: |
+          {
+            echo "### Trivy: ${{ matrix.name }}"
+            echo '```'
+            cat "trivy-${{ matrix.name }}.txt" 2>/dev/null || echo "no report"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Only reached when the scan passed; layers come from the cache above.
+      - name: Push
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: showcase/${{ matrix.name }}/Dockerfile
+          platforms: linux/amd64
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           provenance: true
           sbom: true
           cache-from: type=gha,scope=park-${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=park-${{ matrix.name }}
