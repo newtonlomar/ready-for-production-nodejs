@@ -1,4 +1,4 @@
-import { h, icon } from '../dom.js';
+import { h, icon, softBreaks } from '../dom.js';
 import { createCodeBlock } from '../widgets/code-block.js';
 import { createRequestCard } from '../widgets/request-card.js';
 import { MASCOT_VISITOR_ID } from './mascot.js';
@@ -64,7 +64,12 @@ export function createLockerKeys(): StationModule {
         door.dataset.state = 'locked';
         const { data } = result;
         const fact = (label: string, value: string, tone: string): HTMLElement =>
-          h('div', { class: `fact tone-${tone}` }, h('dt', {}, label), h('dd', {}, value));
+          h(
+            'div',
+            { class: `fact tone-${tone}` },
+            h('dt', {}, label),
+            h('dd', {}, ...softBreaks(value))
+          );
         outcome.replaceChildren(
           h(
             'div',

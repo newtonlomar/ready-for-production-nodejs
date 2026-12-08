@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { withScrollFade } from './scroll-fade.js';
 
 const MAX_DEPTH = 6;
 const MAX_STRING = 240;
@@ -47,8 +48,8 @@ function render(value: unknown, depth: number, indent: string, out: Node[]): voi
 }
 
 /** Syntax-colored JSON. Every node is created with textContent, so server data is inert. */
-export function createJsonView(value: unknown): HTMLPreElement {
+export function createJsonView(value: unknown): HTMLElement {
   const nodes: Node[] = [];
   render(value, 0, '', nodes);
-  return h('pre', { class: 'json', tabindex: '0' }, ...nodes);
+  return withScrollFade(h('pre', { class: 'json', tabindex: '0' }, ...nodes));
 }

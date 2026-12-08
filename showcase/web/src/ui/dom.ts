@@ -106,3 +106,11 @@ export function keepFocus(rebuild: () => void): void {
   if (fid)
     document.querySelector<HTMLElement>(`[data-fid="${fid}"]`)?.focus({ preventScroll: true });
 }
+
+/** Text with a <wbr> after every underscore, so codes like RLS_FILTERED wrap at word boundaries. */
+export function softBreaks(text: string): (Node | string)[] {
+  const parts = text.split('_');
+  return parts.flatMap((part, index) =>
+    index < parts.length - 1 ? [`${part}_`, document.createElement('wbr')] : [part]
+  );
+}
