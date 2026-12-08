@@ -120,6 +120,7 @@ describe('API docs', () => {
       '/api/v1/lockers/me',
       '/api/v1/lockers/peek/{otherVisitorId}',
       '/api/v1/tickets',
+      '/api/v1/turnstile/pass',
       '/health',
       '/ready',
     ]);

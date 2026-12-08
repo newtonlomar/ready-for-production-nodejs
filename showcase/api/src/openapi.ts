@@ -6,6 +6,7 @@ import {
   peekResponseSchema,
   readinessResponseSchema,
   ticketRequestSchema,
+  turnstilePassResponseSchema,
   ticketResponseSchema,
 } from '@rfp-park/shared';
 import { z } from 'zod';
@@ -21,6 +22,13 @@ function toSchema(schema: z.ZodType, io: 'input' | 'output'): JsonSchema {
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const json = (name: string) => ({ 'application/json': { schema: ref(name) } });
 const errorResponse = (description: string) => ({ description, content: json('ApiError') });
+
+const secondsHeader = { schema: { type: 'integer', minimum: 0 } };
+const rateLimitHeaders = {
+  'RateLimit-Limit': { schema: { type: 'integer' } },
+  'RateLimit-Remaining': secondsHeader,
+  'RateLimit-Reset': secondsHeader,
+};
 
 /** OpenAPI 3.1 document generated from the shared zod contract (JSON Schema 2020-12 is native to 3.1). */
 export function buildOpenApiDocument(): JsonSchema {
@@ -106,6 +114,26 @@ export function buildOpenApiDocument(): JsonSchema {
           },
         },
       },
+      '/api/v1/turnstile/pass': {
+        post: {
+          summary: 'Turnstile: pass through (5 per 10 seconds per visitor)',
+          description:
+            'Redis fixed-window rate limit. Over the limit: 429 with Retry-After and RateLimit-* headers. If Redis is down this route fails closed (503).',
+          responses: {
+            '200': {
+              description: 'Passed',
+              headers: rateLimitHeaders,
+              content: json('TurnstilePassResponse'),
+            },
+            '429': {
+              description: 'Too many passes',
+              headers: { 'Retry-After': secondsHeader, ...rateLimitHeaders },
+              content: json('ApiError'),
+            },
+            '503': errorResponse('Rate limiter unavailable (fails closed)'),
+          },
+        },
+      },
       '/api/v1/tickets': {
         post: {
           summary: 'Ticket Booth: issue a ticket',
@@ -128,6 +156,7 @@ export function buildOpenApiDocument(): JsonSchema {
         ReadinessResponse: toSchema(readinessResponseSchema, 'output'),
         TicketRequest: toSchema(ticketRequestSchema, 'input'),
         TicketResponse: toSchema(ticketResponseSchema, 'output'),
+        TurnstilePassResponse: toSchema(turnstilePassResponseSchema, 'output'),
       },
     },
   };

@@ -4,6 +4,9 @@ import {
   type ApiError,
   type GateResponse,
   SECURITY_HEADER_NAMES,
+  TURNSTILE_LIMIT,
+  TURNSTILE_WINDOW_SECONDS,
+  type TurnstilePassResponse,
   type PeekResponse,
   type ReadinessResponse,
   type TicketResponse,
@@ -23,7 +26,12 @@ import { checkDatabase, findLocker, peekLocker, saveLocker } from './db/lockers.
 import { createPool } from './db/pool.js';
 import { createDocsRouter } from './docs.js';
 import { type RedisLike, checkRedis } from './redis/client.js';
+import { rateLimit } from './redis/rate-limit.js';
 import { visitorIdentity } from './visitor.js';
+
+/** Per-IP budget for all of /api. Generous for people, small for scripts. */
+export const GLOBAL_LIMIT = 300;
+export const GLOBAL_WINDOW_SECONDS = 60;
 
 export interface AppDependencies {
   /** Pool for the non-superuser app role. Defaults to one built from DATABASE_URL (lazy: no connection until used). */
@@ -71,10 +79,31 @@ export function createApp(
   app.use(
     cors({
       credentials: true,
-      exposedHeaders: ['X-Request-Id', 'Server-Timing'],
+      exposedHeaders: [
+        'X-Request-Id',
+        'Server-Timing',
+        'Retry-After',
+        'RateLimit-Limit',
+        'RateLimit-Remaining',
+        'RateLimit-Reset',
+      ],
       origin(origin, callback) {
         return callback(null, origin === undefined || config.corsOrigins.has(origin));
       },
+    })
+  );
+  // Global per-IP backstop for the whole API, mounted before body parsing and identity so abusive traffic is
+  // refused as cheaply as possible. FAIL OPEN: if Redis is down the API keeps serving (the limiter is a
+  // protection layer, and an outage of it must not become an outage of everything). Compare the turnstile below.
+  app.use(
+    '/api',
+    rateLimit({
+      redis,
+      name: 'global',
+      limit: GLOBAL_LIMIT,
+      windowSeconds: GLOBAL_WINDOW_SECONDS,
+      identify: (request) => request.ip ?? 'unknown',
+      failure: 'open',
     })
   );
   app.use(express.json({ limit: '16kb', type: 'application/json' }));
@@ -143,6 +172,31 @@ export function createApp(
     };
     return response.status(200).set('Cache-Control', 'no-store').json(body);
   });
+
+  // FAIL CLOSED: the demo IS the limit. If Redis is down we can not count, so the route answers 503 instead of
+  // silently letting everyone through (which would also hide the lesson). Keyed by visitor id; someone who
+  // discards the cookie gets a new id, which is exactly what the global per-IP limiter above is there to cap.
+  app.post(
+    '/api/v1/turnstile/pass',
+    rateLimit({
+      redis,
+      name: 'turnstile',
+      limit: TURNSTILE_LIMIT,
+      windowSeconds: TURNSTILE_WINDOW_SECONDS,
+      identify: (request) => request.visitorId,
+      failure: 'closed',
+    }),
+    (_request, response) => {
+      const result = response.locals.rateLimit;
+      if (!result) throw new Error('Rate limit result missing');
+      const body: TurnstilePassResponse = {
+        passed: true,
+        remaining: result.remaining,
+        resetSeconds: result.resetSeconds,
+      };
+      return response.status(200).set('Cache-Control', 'no-store').json(body);
+    }
+  );
 
   app.get('/api/v1/gate', (request, response) => {
     // Report what THIS API sent (helmet ran above), read back from the response. Never echo request headers.

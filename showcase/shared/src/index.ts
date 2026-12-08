@@ -99,6 +99,19 @@ export const PARK_MASCOT_VISITOR_ID = '00000000-0000-4000-8000-00000000c0de';
 
 export const peekParamsSchema = z.object({ otherVisitorId: z.uuid() });
 
+/** Turnstile: 5 passes per 10 seconds per visitor. */
+export const TURNSTILE_LIMIT = 5;
+export const TURNSTILE_WINDOW_SECONDS = 10;
+
+export const turnstilePassResponseSchema = z.object({
+  passed: z.literal(true),
+  /** Passes left in the current window. */
+  remaining: z.number().int().min(0),
+  /** Seconds until the window resets. */
+  resetSeconds: z.number().int().min(0),
+});
+export type TurnstilePassResponse = z.infer<typeof turnstilePassResponseSchema>;
+
 export const readinessResponseSchema = z.object({
   status: z.enum(['ready', 'unavailable']),
   checks: z.object({ database: z.enum(['up', 'down']), redis: z.enum(['up', 'down']) }),
