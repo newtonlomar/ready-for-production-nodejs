@@ -18,6 +18,7 @@ export const STATION_ANIMATIONS = {
   'log-flume': { flow: 'flume-flow', backpressure: 'flume-backpressure', resume: 'flume-resume' },
   'safety-inspection': { pass: 'inspect-pass', fail: 'inspect-fail' },
   'container-dock': { load: 'container-load' },
+  'control-tower': { restart: 'pod-restart' },
   wristband: { issued: 'wristband-issued', vipOpen: 'vip-open', vipDenied: 'vip-denied' },
 } as const;
 
