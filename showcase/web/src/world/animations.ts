@@ -15,6 +15,7 @@ export const STATION_ANIMATIONS = {
     done: 'coaster-done',
   },
   'ferris-wheel': { event: 'gondola-event' },
+  'log-flume': { flow: 'flume-flow', backpressure: 'flume-backpressure', resume: 'flume-resume' },
   wristband: { issued: 'wristband-issued', vipOpen: 'vip-open', vipDenied: 'vip-denied' },
 } as const;
 
