@@ -88,11 +88,26 @@ async function ensureAppLogin(client: pg.ClientBase, password: string): Promise<
   await client.query(`GRANT park_app TO ${APP_LOGIN_ROLE}`);
 }
 
+/** Postgres may still be starting (k8s has no depends_on): retry for up to ~60 s. */
+async function connectWithRetry(url: string, attempts = 30): Promise<pg.Client> {
+  for (let attempt = 1; ; attempt++) {
+    const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5_000 });
+    try {
+      await client.connect();
+      return client;
+    } catch (error) {
+      client.on('error', () => undefined);
+      await client.end().catch(() => undefined);
+      if (attempt >= attempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+    }
+  }
+}
+
 async function main(): Promise<void> {
   const url = process.env.MIGRATIONS_DATABASE_URL ?? process.env.DATABASE_URL;
   if (!url) throw new Error('MIGRATIONS_DATABASE_URL (or DATABASE_URL) is required');
-  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 10_000 });
-  await client.connect();
+  const client = await connectWithRetry(url);
   try {
     const result = await migrate(
       client,

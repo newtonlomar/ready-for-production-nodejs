@@ -34,7 +34,9 @@ services:
       CORS_ORIGINS: http://localhost:8080
       # Caddy (web container) reaches the API over the compose bridge; loopback is wrong here.
       TRUST_PROXY: 172.16.0.0/12
-      DATABASE_URL: postgres://park:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/park
+      # park_api = LOGIN member of park_app: not superuser, so Row-Level Security applies. Created by `migrate`.
+      DATABASE_URL: postgres://park_api:${PARK_APP_PASSWORD:?Set PARK_APP_PASSWORD in .env}@postgres:5432/park
+      COOKIE_SECRET: ${COOKIE_SECRET:?Set COOKIE_SECRET in .env (at least 32 characters)}
       REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379
     ports: ['127.0.0.1:3000:3000']
     read_only: true
@@ -42,8 +44,29 @@ services:
     mem_limit: 256m
     pids_limit: 128
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+
+  # One-shot: applies showcase/api/migrations with the admin `park` user, then creates the park_api login.
+  migrate:
+    <<: *hardening
+    restart: 'no'
+    build:
+      context: ../..
+      dockerfile: showcase/api/Dockerfile
+    command: ['node', 'showcase/api/dist/db/migrate.js']
+    environment:
+      NODE_ENV: production
+      MIGRATIONS_DATABASE_URL: postgres://park:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/park
+      PARK_APP_PASSWORD: ${PARK_APP_PASSWORD:?Set PARK_APP_PASSWORD in .env}
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 128m
+    pids_limit: 64
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres: { condition: service_healthy }
 
   worker:
     <<: *hardening

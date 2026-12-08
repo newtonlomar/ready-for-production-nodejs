@@ -1,0 +1,45 @@
+# Applies showcase/api/migrations with the admin `park` user, then creates/updates the `park_api` login.
+# Jobs are immutable: delete the finished Job before re-applying (`kubectl -n rfp-park delete job migrate`),
+# or rely on ttlSecondsAfterFinished and re-run `kubectl apply -k`. Idempotent: applied files are skipped.
+#
+# Secret keys (park-secrets):
+#   POSTGRES_PASSWORD -> admin URL for THIS Job only (MIGRATIONS_DATABASE_URL)
+#   PARK_APP_PASSWORD -> password given to park_api (the API's DATABASE_URL uses it)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  labels: { app: migrate }
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels: { app: migrate }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: migrate
+          image: rfp-park-api
+          command: [node, showcase/api/dist/db/migrate.js]
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: park-secrets, key: POSTGRES_PASSWORD } }
+            - name: PARK_APP_PASSWORD
+              valueFrom: { secretKeyRef: { name: park-secrets, key: PARK_APP_PASSWORD } }
+            - name: MIGRATIONS_DATABASE_URL
+              value: postgres://park:$(POSTGRES_PASSWORD)@postgres:5432/park
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 200m, memory: 128Mi }

@@ -44,6 +44,7 @@ spec:
   ingress:
     - from:
         - podSelector: { matchLabels: { app: api } }
+        - podSelector: { matchLabels: { app: migrate } }
         - podSelector: { matchLabels: { app: worker } }
       ports:
         - { port: 5432, protocol: TCP }

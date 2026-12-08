@@ -9,6 +9,7 @@ resources:
   - namespace.yaml
   - postgres.yaml
   - redis.yaml
+  - migrations-job.yaml
   - api.yaml
   - worker.yaml
   - web.yaml

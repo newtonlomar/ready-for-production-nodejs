@@ -81,7 +81,7 @@ is host Caddy -> web Caddy -> api; confirm on the VM that the real address ends 
 
 ## Pending
 
-- Database migrations (`k8s/migrations-job.placeholder.yaml` is a stub, not applied).
+- Migrations run as the `migrate` Job (`k8s/migrations-job.yaml`) / compose `migrate` service; see `showcase/api/migrations/README.md`.
 - `/ready` endpoint (DB + Redis) to replace `/health` in readiness probes; worker liveness probe.
 - Umami analytics (needs its own database, secret and a CSP update).
 - Guestbook GitHub App secret, cookie signing secret, Control Tower ServiceAccount + RBAC.

@@ -50,12 +50,15 @@ spec:
           envFrom:
             - configMapRef: { name: api-config }
           env:
-            - name: POSTGRES_PASSWORD
-              valueFrom: { secretKeyRef: { name: park-secrets, key: POSTGRES_PASSWORD } }
             - name: REDIS_PASSWORD
               valueFrom: { secretKeyRef: { name: park-secrets, key: REDIS_PASSWORD } }
+            - name: PARK_APP_PASSWORD
+              valueFrom: { secretKeyRef: { name: park-secrets, key: PARK_APP_PASSWORD } }
+            - name: COOKIE_SECRET
+              valueFrom: { secretKeyRef: { name: park-secrets, key: COOKIE_SECRET } }
+            # The API connects as park_api (member of park_app: not superuser, RLS applies), never as `park`.
             - name: DATABASE_URL
-              value: postgres://park:$(POSTGRES_PASSWORD)@postgres:5432/park
+              value: postgres://park_api:$(PARK_APP_PASSWORD)@postgres:5432/park
             - name: REDIS_URL
               value: redis://:$(REDIS_PASSWORD)@redis:6379
           securityContext:
@@ -69,8 +72,8 @@ spec:
             httpGet: { path: /health, port: http }
             initialDelaySeconds: 10
             periodSeconds: 10
-          readinessProbe: # switch to /ready (DB + Redis) once the API implements it
-            httpGet: { path: /health, port: http }
+          readinessProbe: # /ready checks the database (Redis joins in the speed zone)
+            httpGet: { path: /ready, port: http }
             periodSeconds: 5
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
