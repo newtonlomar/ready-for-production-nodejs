@@ -5,6 +5,7 @@ import { createLockerKeys } from './locker-keys.js';
 import { createLockers } from './lockers.js';
 import { createPopcorn } from './popcorn.js';
 import { createRollerCoaster } from './roller-coaster.js';
+import { createSafetyInspection } from './safety-inspection.js';
 import { createTurnstile } from './turnstile.js';
 import { createWristband } from './wristband.js';
 import type { ModelFactory } from './types.js';
@@ -19,4 +20,5 @@ export const MODELS: Partial<Record<StationId, ModelFactory>> = {
   'roller-coaster': createRollerCoaster,
   'ferris-wheel': createFerrisWheel,
   'log-flume': createLogFlume,
+  'safety-inspection': createSafetyInspection,
 };
