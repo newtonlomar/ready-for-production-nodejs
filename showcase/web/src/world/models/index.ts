@@ -2,6 +2,7 @@ import type { StationId } from '../../contracts.js';
 import { createLockerKeys } from './locker-keys.js';
 import { createLockers } from './lockers.js';
 import { createPopcorn } from './popcorn.js';
+import { createTurnstile } from './turnstile.js';
 import type { ModelFactory } from './types.js';
 
 /** Detailed station models; stations without an entry use the generic kiosk. */
@@ -9,4 +10,5 @@ export const MODELS: Partial<Record<StationId, ModelFactory>> = {
   lockers: createLockers,
   'locker-keys': createLockerKeys,
   popcorn: createPopcorn,
+  turnstile: createTurnstile,
 };
