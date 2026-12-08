@@ -1,6 +1,9 @@
 import {
   apiErrorSchema,
   gateResponseSchema,
+  loungeResponseSchema,
+  meResponseSchema,
+  wristbandResponseSchema,
   lockerResponseSchema,
   peekResponseSchema,
   popcornResponseSchema,
@@ -9,6 +12,9 @@ import {
   type ApiError,
   type GateResponse,
   type LockerResponse,
+  type LoungeResponse,
+  type MeResponse,
+  type WristbandResponse,
   type PeekResponse,
   type PopcornResponse,
   type TurnstilePassResponse,
@@ -76,6 +82,8 @@ export function parseServerTiming(header: string | null): number | null {
   return match?.[1] === undefined ? null : Number(match[1]);
 }
 
+const emptyParser: Parser<null> = { safeParse: () => ({ success: true, data: null }) };
+
 const SHOWN_HEADERS = [
   'x-cache',
   'retry-after',
@@ -102,6 +110,12 @@ export interface ApiClient {
   putLocker(body: unknown): Promise<ApiResult<LockerResponse>>;
   getLocker(): Promise<ApiResult<LockerResponse>>;
   popcornLeaderboard(): Promise<ApiResult<PopcornResponse>>;
+  wristbandRegister(body: unknown): Promise<ApiResult<WristbandResponse>>;
+  wristbandLogin(body: unknown): Promise<ApiResult<WristbandResponse>>;
+  wristbandLogout(): Promise<ApiResult<null>>;
+  wristbandMe(): Promise<ApiResult<MeResponse>>;
+  wristbandUpgrade(body: unknown): Promise<ApiResult<WristbandResponse>>;
+  vipLounge(): Promise<ApiResult<LoungeResponse>>;
   turnstilePass(): Promise<ApiResult<TurnstilePassResponse>>;
   /** Asks for ANOTHER visitor's locker: Row-Level Security always answers with zero rows. */
   peekLocker(otherVisitorId: string): Promise<ApiResult<PeekResponse>>;
@@ -195,6 +209,15 @@ export function createApiClient(baseUrl = ''): ApiClient {
     openapi: () => request('GET', '/openapi.json', openApiParser),
     putLocker: (body) => request('PUT', '/api/v1/lockers/me', lockerResponseSchema, body),
     getLocker: () => request('GET', '/api/v1/lockers/me', lockerResponseSchema),
+    wristbandRegister: (body) =>
+      request('POST', '/api/v1/wristband/register', wristbandResponseSchema, body),
+    wristbandLogin: (body) =>
+      request('POST', '/api/v1/wristband/login', wristbandResponseSchema, body),
+    wristbandLogout: () => request('POST', '/api/v1/wristband/logout', emptyParser, {}),
+    wristbandMe: () => request('GET', '/api/v1/wristband/me', meResponseSchema),
+    wristbandUpgrade: (body) =>
+      request('POST', '/api/v1/wristband/upgrade', wristbandResponseSchema, body),
+    vipLounge: () => request('GET', '/api/v1/vip/lounge', loungeResponseSchema),
     popcornLeaderboard: () => request('GET', '/api/v1/popcorn/leaderboard', popcornResponseSchema),
     turnstilePass: () => request('POST', '/api/v1/turnstile/pass', turnstilePassResponseSchema, {}),
     peekLocker: (id) =>
