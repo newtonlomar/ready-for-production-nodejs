@@ -12,6 +12,7 @@ spec:
       labels: { app: worker }
     spec:
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30 # a ride takes about 2 s; SIGTERM lets it finish
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -23,12 +24,19 @@ spec:
           env:
             - { name: NODE_ENV, value: production }
             - { name: LOG_LEVEL, value: info }
-            - name: POSTGRES_PASSWORD
-              valueFrom: { secretKeyRef: { name: park-secrets, key: POSTGRES_PASSWORD } }
+            # Probe server for the kubelet (reaches the pod IP). NetworkPolicy default-deny keeps other pods out.
+            - { name: HOST, value: 0.0.0.0 }
+            - { name: HEALTH_PORT, value: '9090' }
+            # Consumer name in the Redis consumer group: unique per replica.
+            - name: WORKER_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: PARK_APP_PASSWORD
+              valueFrom: { secretKeyRef: { name: park-secrets, key: PARK_APP_PASSWORD } }
             - name: REDIS_PASSWORD
               valueFrom: { secretKeyRef: { name: park-secrets, key: REDIS_PASSWORD } }
+            # park_api, never the superuser: the hourly purge calls SECURITY DEFINER functions.
             - name: DATABASE_URL
-              value: postgres://park:$(POSTGRES_PASSWORD)@postgres:5432/park
+              value: postgres://park_api:$(PARK_APP_PASSWORD)@postgres:5432/park
             - name: REDIS_URL
               value: redis://:$(REDIS_PASSWORD)@redis:6379
           securityContext:
@@ -38,7 +46,15 @@ spec:
           resources:
             requests: { cpu: 50m, memory: 96Mi }
             limits: { cpu: 200m, memory: 192Mi }
-          # No HTTP listener yet: add an exec/file-based liveness probe when the consumer loop exists.
+          ports:
+            - { name: health, containerPort: 9090 }
+          livenessProbe: # fails when the consumer loop stalls
+            httpGet: { path: /health, port: health }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: /ready, port: health }
+            periodSeconds: 10
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
       volumes:

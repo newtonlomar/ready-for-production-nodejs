@@ -77,14 +77,17 @@ services:
     environment:
       NODE_ENV: production
       LOG_LEVEL: info
-      DATABASE_URL: postgres://park:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/park
+      # Same unprivileged login as the API (the retention purge runs through SECURITY DEFINER functions).
+      DATABASE_URL: postgres://park_api:${PARK_APP_PASSWORD:?Set PARK_APP_PASSWORD in .env}@postgres:5432/park
       REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379
+      HOST: 0.0.0.0 # health server (port 9090) is not published: only the container healthcheck uses it
     read_only: true
     tmpfs: [/tmp]
     mem_limit: 192m
     pids_limit: 64
+    stop_grace_period: 20s # lets the ride in progress finish on SIGTERM
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
   postgres:

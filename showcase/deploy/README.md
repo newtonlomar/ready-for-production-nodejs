@@ -82,10 +82,19 @@ is host Caddy -> web Caddy -> api; confirm on the VM that the real address ends 
 ## Pending
 
 - Migrations run as the `migrate` Job (`k8s/migrations-job.yaml`) / compose `migrate` service; see `showcase/api/migrations/README.md`.
-- Worker liveness probe.
 - Umami analytics (needs its own database, secret and a CSP update).
 - Guestbook GitHub App secret, cookie signing secret, Control Tower ServiceAccount + RBAC.
-- The worker does not read `DATABASE_URL`/`REDIS_URL` yet (the API does).
+
+### Worker
+
+The worker consumes the `park:rides` Redis Stream (consumer group `riders`, consumer name = pod name), recovers rides
+left pending by a crashed worker after 30 s (`XAUTOCLAIM`), and runs the hourly retention purge. It connects to Redis
+and to PostgreSQL as `park_api` (never the superuser). `GET :9090/health` (liveness: the loop is turning) and
+`/ready` (Redis) are for the kubelet / container healthcheck; the port is not published and NetworkPolicy
+default-deny keeps other pods out. On SIGTERM it finishes the ride in progress (`terminationGracePeriodSeconds: 30`).
+
+Streaming routes (SSE and NDJSON) need a reverse proxy that does not buffer: Caddy flushes `text/event-stream` and
+unknown-length responses immediately; the nginx alternative sets `proxy_buffering off`.
 
 ### Redis in the API
 
