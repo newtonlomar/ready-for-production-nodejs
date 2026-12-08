@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { TLSSocket } from 'node:tls';
 import {
-  type ApiError,
   type GateResponse,
   SECURITY_HEADER_NAMES,
   TURNSTILE_LIMIT,
@@ -24,6 +23,7 @@ import { type Config, loadConfig } from './config.js';
 import type pg from 'pg';
 import { checkDatabase, findLocker, peekLocker, saveLocker } from './db/lockers.js';
 import { createPool } from './db/pool.js';
+import { sendError } from './http.js';
 import { createDocsRouter } from './docs.js';
 import { type RedisLike, checkRedis } from './redis/client.js';
 import { rateLimit, setRateLimitHeaders } from './redis/rate-limit.js';
@@ -274,10 +274,6 @@ const serverTiming: RequestHandler = (_request, response, next) => {
   }) as typeof response.writeHead;
   next();
 };
-
-function sendError(response: express.Response, status: number, error: ApiError['error']): void {
-  response.status(status).json({ error } satisfies ApiError);
-}
 
 const notFoundHandler: RequestHandler = (_request, response) => {
   sendError(response, 404, { code: 'NOT_FOUND', message: 'Route not found' });

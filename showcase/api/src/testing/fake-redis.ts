@@ -42,6 +42,19 @@ export class FakeRedis implements RedisLike {
     return 'OK';
   }
 
+  async getEx(key: string, seconds: number): Promise<string | null> {
+    this.guard('GETEX');
+    const entry = this.live(key);
+    if (!entry) return null;
+    entry.expiresAt = this.now + seconds * 1000;
+    return entry.value;
+  }
+
+  /** Test helper: keys currently stored (expired ones excluded). */
+  keys(): string[] {
+    return [...this.store.keys()].filter((key) => this.live(key));
+  }
+
   async del(key: string): Promise<number> {
     this.guard('DEL');
     return this.store.delete(key) ? 1 : 0;

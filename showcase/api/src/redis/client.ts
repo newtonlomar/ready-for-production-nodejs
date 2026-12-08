@@ -18,6 +18,8 @@ export interface RedisLike {
     value: string,
     options?: { EX?: number; PX?: number; NX?: boolean }
   ): Promise<string | null>;
+  /** GET and reset the TTL in one atomic command (sliding expiry). */
+  getEx(key: string, seconds: number): Promise<string | null>;
   del(key: string): Promise<number>;
   /** Remaining milliseconds; -2 = no such key, -1 = no TTL. */
   pTTL(key: string): Promise<number>;
@@ -71,6 +73,7 @@ export function createRedis(url: string, logger: Logger): ManagedRedis {
     get: (key) => client.get(key),
     set: async (key, value, options) =>
       (await client.set(key, value, options ?? {})) as string | null,
+    getEx: (key, seconds) => client.getEx(key, { EX: seconds }),
     del: (key) => client.del(key),
     pTTL: (key) => client.pTTL(key),
     ping: () => client.ping(),
