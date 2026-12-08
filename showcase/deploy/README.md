@@ -53,11 +53,13 @@ Host proxy: `caddy/ready-for-production.caddy` (preferred) or `nginx/ready-for-p
 A K3s NodePort is opened by kube-proxy on every node interface, not only loopback, so `30080` would be reachable
 from the internet. Pick one:
 
-- Firewall: block inbound `30080` on the VM (`ufw deny 30080/tcp`, cloud security group). Docker-published ports can
-  bypass ufw, but K3s NodePorts go through iptables/nftables chains that ufw rules on `INPUT` do cover; verify with
-  an external `curl`.
-- Restrict kube-proxy: K3s flag `--kube-proxy-arg=nodeport-addresses=127.0.0.0/8` (config file:
+- Restrict kube-proxy (preferred): K3s flag `--kube-proxy-arg=nodeport-addresses=127.0.0.0/8` (config file:
   `kube-proxy-arg: ["nodeport-addresses=127.0.0.0/8"]`), so the NodePort only answers on loopback.
+- Firewall: block inbound `30080` with a cloud security group, or an nftables/iptables rule placed before
+  kube-proxy's DNAT. Plain `ufw deny 30080/tcp` is not reliable here: kube-proxy rewrites NodePort traffic in
+  `PREROUTING`, before ufw's `INPUT` rules see it (the same reason Docker-published ports bypass ufw).
+
+Either way, confirm from another machine that `curl http://<vm-ip>:30080` fails (see `../LLMs/DEPLOY.md`, Step 4).
 
 ### TRUST_PROXY in the cluster
 
