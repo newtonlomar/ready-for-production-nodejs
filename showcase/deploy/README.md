@@ -79,6 +79,19 @@ is host Caddy -> web Caddy -> api; confirm on the VM that the real address ends 
   Redis receives its password as a container arg (visible only inside the pod).
 - Web: strict CSP, nosniff, COOP, minimal Permissions-Policy, `admin off`, unprivileged port 8080.
 
+## Security exceptions (Trivy)
+
+`.github/workflows/park-images.yml` builds each image, scans it with Trivy (`CRITICAL,HIGH`) and only pushes if the scan
+passes. Unfixed findings are not ignored globally; each accepted one is listed in `.trivyignore.yaml` (read through
+`TRIVY_IGNOREFILE`, set by trivy-action's `trivyignores` input).
+
+- Every entry needs a `statement`: why it does not affect us, and what change would make it relevant.
+- Every entry needs `expired_at` (`YYYY-MM-DD`), at most 90 days from the day it is added. After that date Trivy stops
+  suppressing it and CI fails again.
+- On expiry: look for a fix first (bump the base image or package). Renew only after a fresh review, with a new
+  statement and date.
+- If a finding is unfixed and reachable, do not add an entry: fix, mitigate or stop the release.
+
 ## Pending
 
 - Migrations run as the `migrate` Job (`k8s/migrations-job.yaml`) / compose `migrate` service; see `showcase/api/migrations/README.md`.
