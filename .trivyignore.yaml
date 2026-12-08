@@ -1,0 +1,14 @@
+# Trivy exception policy for the park images (read by park-images.yml via TRIVY_IGNOREFILE).
+# Rules:
+#   - every entry needs an honest `statement` (why it does not affect us, and which change would make it relevant)
+#   - every entry needs `expired_at` (YYYY-MM-DD), at most 90 days out; after that date the finding fails CI again
+#   - on expiry: re-check for a fix first (bump base image or package); renew only with a fresh review
+vulnerabilities:
+  - id: CVE-2026-116587
+    paths:
+      - usr/bin/caddy
+    statement: >-
+      go-jose/v3 v3.0.5 is linked into Caddy but has no fix on the v3 line (fixed only in v4.1.6, a different major).
+      The DoS needs untrusted JWKs parsed; our Caddyfile configures no JWT/JWK, ACME or auth module
+      (auto_https off, static files + reverse_proxy only). Becomes relevant if a JWT/JWK or auth plugin or ACME is enabled.
+    expired_at: 2027-03-01

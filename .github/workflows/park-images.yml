@@ -66,7 +66,7 @@ jobs:
         with:
           image-ref: ${{ env.IMAGE }}:scan
           severity: CRITICAL,HIGH
-          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
           exit-code: '1'
           format: table
           output: trivy-${{ matrix.name }}.txt
