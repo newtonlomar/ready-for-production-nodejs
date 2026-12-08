@@ -18,7 +18,7 @@ Each numbered example extends the same mental model, remains independently runna
 
 ## Quick start
 
-**Prerequisites:** [Docker Engine and Compose](https://docs.docker.com/get-docker/), Git, and Node.js **24.20.0**. Docker is required for every example that uses infrastructure.
+**Prerequisites:** [Docker Engine and Compose](https://docs.docker.com/get-docker/), Git, and Node.js **24.23.0**. Docker is required for every example that uses infrastructure.
 
 ```sh
 cp .env.example .env

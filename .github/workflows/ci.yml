@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-node@1e60f620b9541d7d99d4355b7e21c76b99a3e40b # v4.0.3
         with:
-          node-version: 24.20.0
+          node-version: 24.23.0
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run check

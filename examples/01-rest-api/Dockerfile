@@ -1,4 +1,4 @@
-FROM node:24.20.0-alpine AS build
+FROM node:24.23.0-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY examples/01-rest-api/package.json examples/01-rest-api/package.json
@@ -7,7 +7,7 @@ COPY tsconfig.json ./
 COPY examples/01-rest-api examples/01-rest-api
 RUN npm run build --workspace=@production-nodejs/rest-api
 
-FROM node:24.20.0-alpine
+FROM node:24.23.0-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./
