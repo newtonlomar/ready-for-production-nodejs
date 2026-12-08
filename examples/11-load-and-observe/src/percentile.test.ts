@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import { percentile } from './percentile.js';
 describe('percentile', () => {
   it('reports a nearest-rank percentile', () =>
