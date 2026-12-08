@@ -12,6 +12,9 @@
     "test:coverage": "NODE_OPTIONS=--experimental-vm-modules jest --coverage --passWithNoTests",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
