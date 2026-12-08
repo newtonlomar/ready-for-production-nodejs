@@ -10,9 +10,17 @@ COPY showcase/shared showcase/shared
 COPY showcase/web showcase/web
 RUN npm run build -w @rfp-park/web
 
+# Rebuild Caddy with a patched golang.org/x/net (CVE-2026-78661); upstream v2.11.9 ships v0.60.0.
+FROM golang:1.27.5-alpine AS caddy
+ENV CGO_ENABLED=0
+RUN go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.7
+RUN XCADDY_GO_BUILD_FLAGS='-trimpath -ldflags "-s -w"' \
+    xcaddy build v2.11.9 --replace golang.org/x/net=golang.org/x/net@v0.62.0 --output /caddy
+
 FROM caddy:2.11.9-alpine
 # Pull in fixed Alpine packages (openssl, busybox) that the upstream image has not rebuilt with yet.
 RUN apk upgrade --no-cache
+COPY --from=caddy /caddy /usr/bin/caddy
 COPY showcase/web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/showcase/web/dist /srv
 # Caddy needs a writable HOME/XDG dir even with admin off; mount tmpfs on /tmp when read-only.
