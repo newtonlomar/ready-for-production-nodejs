@@ -18,6 +18,7 @@
     "dev:api": "npm run dev --workspace=@production-nodejs/rest-api",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "guides:build": "bash scripts/build-guides.sh",
     "lint": "eslint .",
     "start:api": "npm run start --workspace=@production-nodejs/rest-api",
     "test": "npm test --workspaces --if-present",

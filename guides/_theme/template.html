@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="generator" content="pandoc" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    $for(author-meta)$
+    <meta name="author" content="$author-meta$" />
+    $endfor$
+    <title>$pagetitle$</title>
+    $for(css)$
+    <link rel="stylesheet" href="$css$" />
+    $endfor$
+  </head>
+  <body>
+    $if(title)$
+    <header id="cover" class="cover">
+      <div class="cover-band"></div>
+      <h1 class="title">$title$</h1>
+      $if(subtitle)$
+      <p class="subtitle">$subtitle$</p>
+      $endif$ $for(author)$
+      <p class="author">$author$</p>
+      $endfor$ $if(date)$
+      <p class="date">$date$</p>
+      $endif$
+    </header>
+    $endif$ $if(toc)$
+    <nav id="TOC" role="doc-toc" class="toc">
+      <h2 class="toc-title">$if(toc-title)$$toc-title$$else$Sumário$endif$</h2>
+      $table-of-contents$
+    </nav>
+    $endif$
+    <main>$body$</main>
+  </body>
+</html>

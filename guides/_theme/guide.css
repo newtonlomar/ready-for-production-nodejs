@@ -1,0 +1,411 @@
+/* Print theme for the PT-BR guides (A4). No web fonts, no network. */
+:root {
+  --ink: #1f2937;
+  --muted: #4b5563;
+  --accent: #0f766e;
+  --accent-2: #f59e0b;
+  --line: #d1d5db;
+  --code-bg: #f3f4f6;
+}
+
+@page {
+  size: A4;
+  margin: 18mm 16mm;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #fff;
+  font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.55;
+}
+
+/* ---------- Cover ---------- */
+.cover {
+  break-after: page;
+  min-height: 255mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 6mm;
+  position: relative;
+}
+.cover-band {
+  height: 10mm;
+  width: 100%;
+  margin-bottom: 18mm;
+  background: linear-gradient(90deg, #0f766e, #2563eb 50%, #f59e0b);
+  border-radius: 2mm;
+}
+.cover .title {
+  font-size: 34pt;
+  line-height: 1.15;
+  margin: 0 0 6mm;
+  color: #0f172a;
+  border: 0;
+  padding: 0;
+  break-before: auto;
+}
+.cover .title::before {
+  display: none;
+}
+.cover .subtitle {
+  font-size: 15pt;
+  color: var(--accent);
+  margin: 0 0 22mm;
+  font-weight: 600;
+}
+.cover .author {
+  font-size: 12pt;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+.cover .date {
+  font-size: 11pt;
+  margin: 1mm 0 0;
+  color: var(--muted);
+}
+
+/* ---------- Table of contents ---------- */
+.toc {
+  break-after: page;
+}
+.toc-title {
+  break-before: auto;
+}
+.toc ul {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+}
+.toc ul ul {
+  padding-left: 6mm;
+}
+.toc li {
+  margin: 1.2mm 0;
+}
+.toc > ul > li > a {
+  font-weight: 700;
+}
+.toc a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* ---------- Headings ---------- */
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+  color: #0f172a;
+  break-after: avoid;
+}
+h1 {
+  font-size: 22pt;
+  break-before: page;
+  margin: 0 0 6mm;
+  padding: 1mm 0 1mm 4mm;
+  border-left: 2.2mm solid var(--accent);
+}
+h2 {
+  font-size: 16pt;
+  break-before: page;
+  margin: 0 0 4mm;
+  padding: 0.5mm 0 0.5mm 3.5mm;
+  border-left: 1.8mm solid #2563eb;
+}
+/* A H2 right after an H1 shares its page */
+h1 + h2 {
+  break-before: avoid;
+}
+h3 {
+  font-size: 12.5pt;
+  margin: 6mm 0 2mm;
+  padding-left: 3mm;
+  border-left: 1.2mm solid var(--accent-2);
+}
+h4 {
+  font-size: 11pt;
+  margin: 4mm 0 1.5mm;
+  color: var(--accent);
+}
+main > :first-child {
+  break-before: auto;
+}
+
+p {
+  margin: 0 0 3mm;
+  orphans: 3;
+  widows: 3;
+}
+a {
+  color: #1d4ed8;
+}
+ul,
+ol {
+  margin: 0 0 3mm;
+  padding-left: 6mm;
+}
+li {
+  margin: 0.8mm 0;
+}
+hr {
+  border: 0;
+  border-top: 0.3mm solid var(--line);
+  margin: 6mm 0;
+}
+blockquote {
+  margin: 0 0 3mm;
+  padding: 1mm 4mm;
+  border-left: 1.2mm solid var(--line);
+  color: var(--muted);
+}
+
+/* ---------- Code ---------- */
+code,
+pre {
+  font-family:
+    ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'DejaVu Sans Mono', 'Liberation Mono',
+    monospace;
+}
+code {
+  font-size: 9pt;
+  background: var(--code-bg);
+  padding: 0.2mm 1mm;
+  border-radius: 1mm;
+}
+pre {
+  font-size: 8.6pt;
+  line-height: 1.45;
+  background: var(--code-bg);
+  border: 0.3mm solid var(--line);
+  border-left: 1.2mm solid var(--accent);
+  border-radius: 1.5mm;
+  padding: 3mm 4mm;
+  margin: 0 0 4mm;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* ---------- Tables ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 4mm;
+  font-size: 9.6pt;
+  break-inside: avoid;
+}
+th,
+td {
+  border: 0.3mm solid var(--line);
+  padding: 1.8mm 2.5mm;
+  text-align: left;
+  vertical-align: top;
+}
+thead th {
+  background: #0f766e;
+  color: #fff;
+  border-color: #0f766e;
+}
+tbody tr:nth-child(even) {
+  background: #f0fdfa;
+}
+tbody tr:nth-child(odd) {
+  background: #fff;
+}
+
+/* ---------- Callouts ---------- */
+.dedication,
+.tip,
+.warning,
+.note,
+.security,
+.checklist {
+  margin: 0 0 4mm;
+  padding: 3mm 4mm 2mm;
+  border-radius: 1.5mm;
+  border: 0.3mm solid;
+  border-left-width: 1.8mm;
+  break-inside: avoid;
+}
+.dedication > :last-child,
+.tip > :last-child,
+.warning > :last-child,
+.note > :last-child,
+.security > :last-child,
+.checklist > :last-child {
+  margin-bottom: 1mm;
+}
+.tip::before,
+.warning::before,
+.note::before,
+.security::before,
+.checklist::before,
+.dedication::before {
+  display: block;
+  font-weight: 800;
+  font-size: 8.5pt;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 1.5mm;
+}
+
+.dedication {
+  background: #fff7ed;
+  border-color: #ea580c;
+  color: #7c2d12;
+  font-size: 11pt;
+  text-align: center;
+  padding: 6mm 8mm 5mm;
+  border-width: 0.6mm;
+  border-style: dashed;
+  border-radius: 3mm;
+  background-image: linear-gradient(180deg, #fffbeb, #fff7ed);
+}
+.dedication::before {
+  content: '\2605  Com carinho  \2605';
+  color: #c2410c;
+  font-size: 10pt;
+}
+
+.tip {
+  background: #ecfdf5;
+  border-color: #047857;
+}
+.tip::before {
+  content: 'Dica';
+  color: #047857;
+}
+
+.warning {
+  background: #fffbeb;
+  border-color: #b45309;
+}
+.warning::before {
+  content: 'Atenção';
+  color: #b45309;
+}
+
+.note {
+  background: #eff6ff;
+  border-color: #1d4ed8;
+}
+.note::before {
+  content: 'Nota';
+  color: #1d4ed8;
+}
+
+.security {
+  background: #faf5ff;
+  border-color: #9f1239;
+}
+.security::before {
+  content: '\1F512  Segurança';
+  color: #9f1239;
+}
+
+.checklist {
+  background: #f8fafc;
+  border-color: #475569;
+}
+.checklist::before {
+  content: 'Checklist';
+  color: #475569;
+}
+.checklist ul {
+  list-style: none;
+  padding-left: 1mm;
+}
+.checklist li {
+  position: relative;
+  padding-left: 6mm;
+}
+.checklist li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 1.2mm;
+  width: 3.2mm;
+  height: 3.2mm;
+  border: 0.4mm solid #475569;
+  border-radius: 0.6mm;
+  background: #fff;
+}
+/* Pandoc task lists (- [ ]) render their own checkbox input */
+.checklist li:has(> input[type='checkbox'])::before {
+  display: none;
+}
+.checklist li > input[type='checkbox'] {
+  position: absolute;
+  left: 0;
+  top: 1mm;
+  margin: 0;
+}
+
+/* ---------- Before / After ---------- */
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4mm;
+  margin: 0 0 4mm;
+  break-inside: avoid;
+}
+.compare > .bad,
+.compare > .good {
+  border: 0.3mm solid;
+  border-radius: 1.5mm;
+  padding: 0 3mm 1mm;
+  min-width: 0;
+  overflow: hidden;
+}
+.compare > .bad {
+  border-color: #b91c1c;
+  background: #fef2f2;
+}
+.compare > .good {
+  border-color: #047857;
+  background: #ecfdf5;
+}
+.compare > .bad::before,
+.compare > .good::before {
+  display: block;
+  margin: 0 -3mm 2mm;
+  padding: 1.2mm 3mm;
+  color: #fff;
+  font-weight: 800;
+  font-size: 9pt;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.compare > .bad::before {
+  content: 'Antes';
+  background: #b91c1c;
+}
+.compare > .good::before {
+  content: 'Depois';
+  background: #047857;
+}
+.compare pre {
+  font-size: 7.8pt;
+  margin-bottom: 2mm;
+  background: #fff;
+}
