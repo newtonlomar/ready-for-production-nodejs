@@ -8,6 +8,12 @@ export const STATION_ANIMATIONS = {
   'locker-keys': { denied: 'key-denied' },
   popcorn: { popping: 'popcorn-popping', ready: 'popcorn-ready', stale: 'popcorn-stale' },
   turnstile: { pass: 'turnstile-pass', blocked: 'turnstile-blocked' },
+  'roller-coaster': {
+    queue: 'coaster-queue',
+    depart: 'coaster-depart',
+    retry: 'coaster-retry',
+    done: 'coaster-done',
+  },
   wristband: { issued: 'wristband-issued', vipOpen: 'vip-open', vipDenied: 'vip-denied' },
 } as const;
 
