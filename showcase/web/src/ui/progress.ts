@@ -40,6 +40,10 @@ export interface Progress {
   complete(id: StationId): void;
   totals(): { done: number; total: number };
   zoneTotals(zone: ZoneId): { done: number; total: number };
+  /** A zone opens when every stop of the previous zone is done (the first zone is always open). */
+  isZoneUnlocked(zone: ZoneId): boolean;
+  /** First unfinished stop of the zone before `zone`, or null when nothing blocks it. */
+  blockingStop(zone: ZoneId): StationId | null;
   onChange(listener: () => void): () => void;
 }
 
@@ -65,6 +69,12 @@ export function createProgress(world: WorldApi): Progress {
     return { done: stops.filter((station) => done.has(station.id)).length, total: stops.length };
   };
 
+  const blockingStop = (zone: ZoneId): StationId | null => {
+    const previous = ZONES[ZONES.indexOf(zone) - 1];
+    if (previous === undefined) return null;
+    return STATIONS.find((s) => s.zone === previous && !done.has(s.id))?.id ?? null;
+  };
+
   // Restore barriers opened in a previous visit.
   for (const zone of ZONES) {
     const { done: count, total } = zoneTotals(zone);
@@ -73,6 +83,8 @@ export function createProgress(world: WorldApi): Progress {
 
   return {
     isDone: (id) => done.has(id),
+    isZoneUnlocked: (zone) => blockingStop(zone) === null,
+    blockingStop,
     complete(id) {
       if (done.has(id)) return;
       done.add(id);

@@ -1,9 +1,13 @@
 import {
   apiErrorSchema,
   gateResponseSchema,
+  lockerResponseSchema,
+  peekResponseSchema,
   ticketResponseSchema,
   type ApiError,
   type GateResponse,
+  type LockerResponse,
+  type PeekResponse,
   type TicketResponse,
 } from '@rfp-park/shared';
 
@@ -71,6 +75,11 @@ export interface ApiClient {
   /** Takes unknown on purpose: the demo sends invalid tickets to show validation. */
   createTicket(body: unknown): Promise<ApiResult<TicketResponse>>;
   openapi(): Promise<ApiResult<OpenApiDocument>>;
+  /** Saves (or updates) the visitor's locker. Takes unknown so the demo can send hostile text on purpose. */
+  putLocker(body: unknown): Promise<ApiResult<LockerResponse>>;
+  getLocker(): Promise<ApiResult<LockerResponse>>;
+  /** Asks for ANOTHER visitor's locker: Row-Level Security always answers with zero rows. */
+  peekLocker(otherVisitorId: string): Promise<ApiResult<PeekResponse>>;
   /** "METHOD /path" pairs the visitor has called so far. */
   used(): ReadonlySet<string>;
 }
@@ -157,6 +166,10 @@ export function createApiClient(baseUrl = ''): ApiClient {
     gate: () => request('GET', '/api/v1/gate', gateResponseSchema),
     createTicket: (body) => request('POST', '/api/v1/tickets', ticketResponseSchema, body),
     openapi: () => request('GET', '/openapi.json', openApiParser),
+    putLocker: (body) => request('PUT', '/api/v1/lockers/me', lockerResponseSchema, body),
+    getLocker: () => request('GET', '/api/v1/lockers/me', lockerResponseSchema),
+    peekLocker: (id) =>
+      request('GET', `/api/v1/lockers/peek/${encodeURIComponent(id)}`, peekResponseSchema),
     used: () => used,
   };
 }
