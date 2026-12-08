@@ -16,6 +16,7 @@ ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY showcase/shared/package.json showcase/shared/package.json
 COPY showcase/worker/package.json showcase/worker/package.json
 RUN npm ci --omit=dev --ignore-scripts -w @rfp-park/worker -w @rfp-park/shared && npm cache clean --force
 # The runtime never needs npm/corepack; removing them drops bundled tar and other vulnerable deps.
