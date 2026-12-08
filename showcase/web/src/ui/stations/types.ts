@@ -8,6 +8,8 @@ export interface Services {
   /** Current car color (hex), as picked in the HUD. */
   carColor(): string;
   onColor(listener: (hex: string) => void): () => void;
+  /** Changes the car color in the HUD and the world (it does not save anything). */
+  setCarColor(hex: string): void;
   /** The visitor's saved locker as last seen from the server, or null. */
   locker(): VisitorLocker | null;
   setLocker(locker: VisitorLocker): void;

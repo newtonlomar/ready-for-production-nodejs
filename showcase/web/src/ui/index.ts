@@ -15,13 +15,6 @@ import './styles.css';
 const TEXT_MODE_KEY = 'textMode';
 const root$ = (): HTMLElement => document.documentElement;
 
-function isEditable(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-  );
-}
-
 const SYNC_DELAY_MS = 600;
 
 /** Mounts the HTML overlay (HUD, panels, footer, i18n) on top of the 3D canvas. */
@@ -36,6 +29,7 @@ export function createUI(world: WorldApi, root: HTMLElement): void {
   let hudRef: Hud | null = null;
   const services: Services = {
     carColor: () => hudRef?.color() ?? '#ff8a7a',
+    setCarColor: (hex) => hudRef?.setColor(hex),
     onColor: (listener) => hudRef?.onColor(listener) ?? (() => undefined),
     locker: () => lockerState.current,
     setLocker: (locker) => {

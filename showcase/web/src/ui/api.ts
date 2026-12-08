@@ -3,11 +3,15 @@ import {
   gateResponseSchema,
   lockerResponseSchema,
   peekResponseSchema,
+  popcornResponseSchema,
+  turnstilePassResponseSchema,
   ticketResponseSchema,
   type ApiError,
   type GateResponse,
   type LockerResponse,
   type PeekResponse,
+  type PopcornResponse,
+  type TurnstilePassResponse,
   type TicketResponse,
 } from '@rfp-park/shared';
 
@@ -26,6 +30,8 @@ interface Meta {
   requestId: string | null;
   /** Duration reported by the server in the Server-Timing header, when present. */
   serverMs: number | null;
+  /** Response headers the lessons show (lower-case names), when present. */
+  headers: Record<string, string>;
   /** Parsed JSON body exactly as received (untrusted), for display. */
   body: unknown;
   /** Request body sent, for display. */
@@ -70,6 +76,23 @@ export function parseServerTiming(header: string | null): number | null {
   return match?.[1] === undefined ? null : Number(match[1]);
 }
 
+const SHOWN_HEADERS = [
+  'x-cache',
+  'retry-after',
+  'ratelimit-limit',
+  'ratelimit-remaining',
+  'ratelimit-reset',
+];
+
+function pickHeaders(headers: Headers): Record<string, string> {
+  const picked: Record<string, string> = {};
+  for (const name of SHOWN_HEADERS) {
+    const value = headers.get(name);
+    if (value !== null) picked[name] = value;
+  }
+  return picked;
+}
+
 export interface ApiClient {
   gate(): Promise<ApiResult<GateResponse>>;
   /** Takes unknown on purpose: the demo sends invalid tickets to show validation. */
@@ -78,6 +101,8 @@ export interface ApiClient {
   /** Saves (or updates) the visitor's locker. Takes unknown so the demo can send hostile text on purpose. */
   putLocker(body: unknown): Promise<ApiResult<LockerResponse>>;
   getLocker(): Promise<ApiResult<LockerResponse>>;
+  popcornLeaderboard(): Promise<ApiResult<PopcornResponse>>;
+  turnstilePass(): Promise<ApiResult<TurnstilePassResponse>>;
   /** Asks for ANOTHER visitor's locker: Row-Level Security always answers with zero rows. */
   peekLocker(otherVisitorId: string): Promise<ApiResult<PeekResponse>>;
   /** "METHOD /path" pairs the visitor has called so far. */
@@ -105,6 +130,7 @@ export function createApiClient(baseUrl = ''): ApiClient {
       ms: performance.now() - started,
       requestId: null,
       serverMs: null,
+      headers: {},
       body: null,
       error: { code, message },
     });
@@ -133,6 +159,7 @@ export function createApiClient(baseUrl = ''): ApiClient {
         ms,
         requestId: response.headers.get('X-Request-Id'),
         serverMs: parseServerTiming(response.headers.get('Server-Timing')),
+        headers: pickHeaders(response.headers),
         body: json,
       };
 
@@ -168,6 +195,8 @@ export function createApiClient(baseUrl = ''): ApiClient {
     openapi: () => request('GET', '/openapi.json', openApiParser),
     putLocker: (body) => request('PUT', '/api/v1/lockers/me', lockerResponseSchema, body),
     getLocker: () => request('GET', '/api/v1/lockers/me', lockerResponseSchema),
+    popcornLeaderboard: () => request('GET', '/api/v1/popcorn/leaderboard', popcornResponseSchema),
+    turnstilePass: () => request('POST', '/api/v1/turnstile/pass', turnstilePassResponseSchema, {}),
     peekLocker: (id) =>
       request('GET', `/api/v1/lockers/peek/${encodeURIComponent(id)}`, peekResponseSchema),
     used: () => used,
