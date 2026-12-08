@@ -3,6 +3,7 @@ import { createContainerDock } from './container-dock.js';
 import { createControlTower } from './control-tower.js';
 import { createFerrisWheel } from './ferris-wheel.js';
 import { createLogFlume } from './log-flume.js';
+import { createHallOfFame } from './hall-of-fame.js';
 import { createHighStriker } from './high-striker.js';
 import { createLockerKeys } from './locker-keys.js';
 import { createLockers } from './lockers.js';
@@ -27,4 +28,5 @@ export const MODELS: Partial<Record<StationId, ModelFactory>> = {
   'high-striker': createHighStriker,
   'container-dock': createContainerDock,
   'control-tower': createControlTower,
+  'hall-of-fame': createHallOfFame,
 };

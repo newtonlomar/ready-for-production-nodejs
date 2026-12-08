@@ -19,6 +19,7 @@ export const STATION_ANIMATIONS = {
   'safety-inspection': { pass: 'inspect-pass', fail: 'inspect-fail' },
   'container-dock': { load: 'container-load' },
   'control-tower': { restart: 'pod-restart' },
+  'hall-of-fame': { paint: 'wall-paint' },
   wristband: { issued: 'wristband-issued', vipOpen: 'vip-open', vipDenied: 'vip-denied' },
 } as const;
 
