@@ -10,6 +10,7 @@ import type pg from 'pg';
 import request from 'supertest';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
+import { FakeRedis } from './testing/fake-redis.js';
 import { SELECT_LOCKER_SQL, UPSERT_LOCKER_SQL } from './db/lockers.js';
 import { VISITOR_COOKIE, signVisitorId } from './visitor.js';
 
@@ -158,9 +159,24 @@ describe('without a database', () => {
   });
   it('/ready is 200 when SELECT 1 works and 503 when it throws', async () => {
     const { pool } = fakePool();
-    const ok = await request(createApp(config, { pool })).get('/ready').expect(200);
-    expect(readinessResponseSchema.parse(ok.body).status).toBe('ready');
+    const redis = new FakeRedis();
+    const ok = await request(createApp(config, { pool, redis })).get('/ready').expect(200);
+    expect(readinessResponseSchema.parse(ok.body)).toEqual({
+      status: 'ready',
+      checks: { database: 'up', redis: 'up' },
+    });
     (pool.query as jest.Mock<() => Promise<never>>).mockRejectedValueOnce(new Error('down'));
-    await request(createApp(config, { pool })).get('/ready').expect(503);
+    const dbDown = await request(createApp(config, { pool, redis })).get('/ready').expect(503);
+    expect(dbDown.body.checks).toEqual({ database: 'down', redis: 'up' });
+  });
+  it('/ready is 503 naming only redis when Redis fails, without internals', async () => {
+    const { pool } = fakePool();
+    const redis = new FakeRedis();
+    redis.down = true;
+    const response = await request(createApp(config, { pool, redis })).get('/ready').expect(503);
+    expect(response.body).toEqual({
+      status: 'unavailable',
+      checks: { database: 'up', redis: 'down' },
+    });
   });
 });

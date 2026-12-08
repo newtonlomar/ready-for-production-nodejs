@@ -5,6 +5,8 @@ const DEVELOPMENT_COOKIE_SECRET = 'development-only-cookie-secret-change-me';
 const environmentSchema = z.object({
   // Connection string of the NON-superuser app role (park_api). Never logged. Without it, DB routes answer 503.
   DATABASE_URL: z.string().trim().min(1).optional(),
+  // Redis connection string (carries the password). Never logged. Without it the cache is bypassed and /ready fails.
+  REDIS_URL: z.string().trim().min(1).optional(),
   // HMAC key for the signed visitor cookie. Required in production; a fixed dev key is used otherwise.
   COOKIE_SECRET: z.string().min(32, 'COOKIE_SECRET must be at least 32 characters').optional(),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),

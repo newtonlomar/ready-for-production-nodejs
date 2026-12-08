@@ -38,8 +38,9 @@ suite('lockers and Row-Level Security (PostgreSQL)', () => {
     await database?.drop();
   });
 
-  it('reports ready', async () => {
-    await request(app).get('/ready').expect(200);
+  it('reports the database up (Redis is not wired in this suite, so overall 503)', async () => {
+    const response = await request(app).get('/ready').expect(503);
+    expect(response.body.checks).toEqual({ database: 'up', redis: 'down' });
   });
 
   it('upserts and reads back my own locker, updating in place', async () => {

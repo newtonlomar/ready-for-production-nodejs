@@ -22,11 +22,14 @@ import type pg from 'pg';
 import { checkDatabase, findLocker, peekLocker, saveLocker } from './db/lockers.js';
 import { createPool } from './db/pool.js';
 import { createDocsRouter } from './docs.js';
+import { type RedisLike, checkRedis } from './redis/client.js';
 import { visitorIdentity } from './visitor.js';
 
 export interface AppDependencies {
   /** Pool for the non-superuser app role. Defaults to one built from DATABASE_URL (lazy: no connection until used). */
   pool?: pg.Pool | undefined;
+  /** Redis for cache and rate limits. Optional: without it caching is bypassed and /ready reports it down. */
+  redis?: RedisLike | undefined;
 }
 
 export function createApp(
@@ -36,6 +39,7 @@ export function createApp(
   const app = express();
   const pool =
     dependencies.pool ?? (config.DATABASE_URL ? createPool(config.DATABASE_URL) : undefined);
+  const redis = dependencies.redis;
   const requirePool = (): pg.Pool => {
     if (!pool) throw new DatabaseUnavailableError();
     return pool;
@@ -81,12 +85,17 @@ export function createApp(
   app.get('/health', (_request, response) => response.status(200).json({ status: 'ok' }));
 
   app.get('/ready', async (_request, response) => {
-    const up = pool ? await checkDatabase(pool) : false;
+    const [databaseUp, redisUp] = await Promise.all([
+      pool ? checkDatabase(pool) : false,
+      checkRedis(redis),
+    ]);
+    const ready = databaseUp && redisUp;
+    // Only which dependency is down is reported: never hosts, errors or versions.
     const body: ReadinessResponse = {
-      status: up ? 'ready' : 'unavailable',
-      checks: { database: up ? 'up' : 'down' },
+      status: ready ? 'ready' : 'unavailable',
+      checks: { database: databaseUp ? 'up' : 'down', redis: redisUp ? 'up' : 'down' },
     };
-    return response.status(up ? 200 : 503).json(body);
+    return response.status(ready ? 200 : 503).json(body);
   });
 
   app.put('/api/v1/lockers/me', async (request, response) => {

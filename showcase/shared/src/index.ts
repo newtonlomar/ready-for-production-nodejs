@@ -101,7 +101,7 @@ export const peekParamsSchema = z.object({ otherVisitorId: z.uuid() });
 
 export const readinessResponseSchema = z.object({
   status: z.enum(['ready', 'unavailable']),
-  checks: z.object({ database: z.enum(['up', 'down']) }),
+  checks: z.object({ database: z.enum(['up', 'down']), redis: z.enum(['up', 'down']) }),
 });
 export type ReadinessResponse = z.infer<typeof readinessResponseSchema>;
 

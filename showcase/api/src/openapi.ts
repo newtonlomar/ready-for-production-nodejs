@@ -59,7 +59,7 @@ export function buildOpenApiDocument(): JsonSchema {
       },
       '/ready': {
         get: {
-          summary: 'Readiness probe (database)',
+          summary: 'Readiness probe (database and Redis)',
           responses: {
             '200': { description: 'Ready', content: json('ReadinessResponse') },
             '503': { description: 'A dependency is down', content: json('ReadinessResponse') },
