@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import { objectKey } from './object-key.js';
 describe('objectKey', () => {
   it('uses a tenant-scoped server key', () =>
