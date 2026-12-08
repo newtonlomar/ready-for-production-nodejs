@@ -14,6 +14,8 @@ export class Confetti {
   private readonly rot = new Float32Array(COUNT * 3);
   private readonly spin = new Float32Array(COUNT * 3);
   private readonly life = new Float32Array(COUNT);
+  /** Upper bound for one burst (lowered on weak devices). */
+  maxBurst = COUNT;
   private next = 0;
   private active = 0;
   private readonly m = new Matrix4();
@@ -34,6 +36,7 @@ export class Confetti {
   }
 
   burst(x: number, y: number, z: number, amount = 54): void {
+    amount = Math.min(amount, this.maxBurst);
     for (let n = 0; n < amount; n++) {
       const i = this.next;
       this.next = (this.next + 1) % COUNT;

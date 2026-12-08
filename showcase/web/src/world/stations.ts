@@ -75,6 +75,8 @@ export interface Stations {
   limitS(): number;
   setZoneOpen(zone: ZoneId, open: boolean): void;
   play(id: StationId, name: string): void;
+  /** Caps the confetti particles per burst (weak devices). */
+  setConfettiMax(n: number): void;
   update(dt: number, time: number, near: StationId | null): void;
 }
 
@@ -576,6 +578,9 @@ export function createStations(): Stations {
   return {
     group,
     runtime,
+    setConfettiMax(n): void {
+      confetti.maxBurst = n;
+    },
     limitS(): number {
       for (const b of barriers) if (!b.open) return b.s - 2.3;
       return Infinity;

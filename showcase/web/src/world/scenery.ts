@@ -40,6 +40,8 @@ export interface Reserved {
 export interface Scenery {
   group: Group;
   update(time: number): void;
+  /** Shows `fraction` (0..1) of the flowers and balloons (weak devices draw fewer). */
+  setDensity(fraction: number): void;
 }
 
 const GROUND_SIZE = 760;
@@ -263,9 +265,15 @@ export function createScenery(footprints: Footprint[], reserved: Reserved[]): Sc
       flowerItems[v]?.push({ m: place(x, heightFor(x, z, d), z, rnd() * 6.28, 0.8 + rnd() * 0.6) });
     }
   }
+  const flowerMeshes: Array<{ mesh: InstancedMesh; full: number }> = [];
   [PAL.coral, PAL.white, PAL.lilac].forEach((c, i) => {
     const items = flowerItems[i] ?? [];
-    if (items.length) group.add(instanced(flowerGeo(c), vertexMat, items, false, false));
+    if (!items.length) return;
+    const g = instanced(flowerGeo(c), vertexMat, items, false, false);
+    g.traverse((o) => {
+      if (o instanceof InstancedMesh) flowerMeshes.push({ mesh: o, full: o.count });
+    });
+    group.add(g);
   });
 
   // ---- Rocks ----
@@ -443,9 +451,15 @@ export function createScenery(footprints: Footprint[], reserved: Reserved[]): Sc
   balloonMesh.frustumCulled = false;
   balloonBase.forEach((b, i) => balloonMesh.setColorAt(i, pick(balloonColors)));
   group.add(balloonMesh);
-  group.add(
-    instanced(new CylinderGeometry(0.012, 0.012, 1, 4), mat(PAL.white), stringItems, false, false)
+  const stringMesh = new InstancedMesh(
+    new CylinderGeometry(0.012, 0.012, 1, 4),
+    mat(PAL.white),
+    Math.max(1, stringItems.length)
   );
+  stringItems.forEach((it, i) => stringMesh.setMatrixAt(i, it.m));
+  stringMesh.count = stringItems.length;
+  stringMesh.frustumCulled = false;
+  group.add(stringMesh);
 
   // ---- Hedge walls closing both road ends ----
   const ends = new Builder();
@@ -484,10 +498,18 @@ export function createScenery(footprints: Footprint[], reserved: Reserved[]): Sc
   const bq = new Quaternion();
   const bs = new Vector3(1, 1.18, 1);
   const bp = new Vector3();
+  let shownBalloons = balloonBase.length;
   return {
     group,
+    setDensity(fraction: number): void {
+      const f = Math.min(1, Math.max(0, fraction));
+      for (const { mesh, full } of flowerMeshes) mesh.count = Math.ceil(full * f);
+      shownBalloons = Math.ceil(balloonBase.length * f);
+      balloonMesh.count = shownBalloons;
+      stringMesh.count = Math.min(shownBalloons, stringItems.length);
+    },
     update(time: number): void {
-      for (let i = 0; i < balloonBase.length; i++) {
+      for (let i = 0; i < shownBalloons; i++) {
         const b = balloonBase[i];
         if (!b) continue;
         bp.set(

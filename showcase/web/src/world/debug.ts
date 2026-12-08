@@ -1,7 +1,10 @@
 import type { WebGLRenderer } from 'three';
 
 /** Tiny dev-only readout (`?debug`): FPS, draw calls, triangles, road progress. */
-export function createDebugReadout(renderer: WebGLRenderer): {
+export function createDebugReadout(
+  renderer: WebGLRenderer,
+  extra: () => string = () => ''
+): {
   tick(now: number, t: number, speed: number): void;
   dispose(): void;
 } {
@@ -30,7 +33,7 @@ export function createDebugReadout(renderer: WebGLRenderer): {
       frames = 0;
       since = now;
       const i = renderer.info;
-      el.textContent = `${fps} fps  ${i.render.calls} calls  ${Math.round(i.render.triangles / 1000)}k tris\nt=${t.toFixed(3)}  ${speed.toFixed(1)} m/s  geo ${i.memory.geometries}`;
+      el.textContent = `${fps} fps  ${i.render.calls} calls  ${Math.round(i.render.triangles / 1000)}k tris\nt=${t.toFixed(3)}  ${speed.toFixed(1)} m/s  geo ${i.memory.geometries}\n${extra()}`;
     },
     dispose(): void {
       el.remove();
