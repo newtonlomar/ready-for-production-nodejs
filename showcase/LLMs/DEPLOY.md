@@ -188,12 +188,14 @@ Then (owner confirms):
 sudo k3s kubectl apply -f showcase/deploy/k8s/namespace.yaml
 sudo k3s kubectl -n rfp-park create secret generic park-secrets \
   --from-literal=POSTGRES_PASSWORD="$(openssl rand -base64 32 | tr -d '\n=/+' | cut -c1-40)" \
-  --from-literal=REDIS_PASSWORD="$(openssl rand -base64 32 | tr -d '\n=/+' | cut -c1-40)"
+  --from-literal=REDIS_PASSWORD="$(openssl rand -base64 32 | tr -d '\n=/+' | cut -c1-40)" \
+  --from-literal=PARK_APP_PASSWORD="$(openssl rand -base64 32 | tr -d '\n=/+' | cut -c1-40)" \
+  --from-literal=COOKIE_SECRET="$(openssl rand -hex 32)"
 sudo k3s kubectl -n rfp-park get secret park-secrets -o jsonpath='{.data}' | sed 's/:"[^"]*"/:"***"/g'
 ```
 
 Note: the passwords are interpolated into `DATABASE_URL` / `REDIS_URL` (`$(POSTGRES_PASSWORD)`), so the generator strips
-`= / +` to keep them URL-safe; `openssl rand -hex 24` (as in the README) is equally fine. Check `secret.example.yaml` for
+`= / +` to keep them URL-safe; `openssl rand -hex 24` (as in the README) is equally fine. Keys: `POSTGRES_PASSWORD` (admin, used only by Postgres and the `migrate` Job), `PARK_APP_PASSWORD` (the `park_api` login the API uses, created by the Job, RLS applies), `COOKIE_SECRET` (visitor cookie HMAC, required in production). If the Secret already exists, recreate it with all four keys and `kubectl -n rfp-park delete job migrate` before re-applying (Jobs are immutable). Check `secret.example.yaml` for
 any other required key before creating; if it lists more keys, add them the same way.
 
 You should see: `namespace/rfp-park created`, `secret/park-secrets created`, and key names only in the last command. **Do not ask the owner to paste secret values.** If they accidentally do, rotate: delete and recreate the secret, then note Postgres keeps its original password inside the PVC (see rollback).
@@ -261,16 +263,16 @@ Expect `HTTP/1.1 200` and the web Caddy's security headers (CSP, nosniff, etc.);
 
 Troubleshooting:
 
-| Symptom                                  | Diagnose                                                              | Fix                                                                                                                                                                     |
-| ---------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ImagePullBackOff` / `ErrImagePull`      | `kubectl -n rfp-park describe pod <p>` (Events)                       | `unauthorized`: package private -> make public or pull secret. `not found`: wrong tag, check the workflow run produced that SHA. `no match for platform`: non-amd64 VM. |
-| `CrashLoopBackOff`                       | `kubectl -n rfp-park logs <p> --previous`                             | Postgres: bad password / permissions on the PV. API: env missing (secret keys), DB unreachable. Read-only FS errors: report, manifests need a writable mount.           |
-| `CreateContainerConfigError`             | `describe pod`                                                        | Missing secret `park-secrets` or key.                                                                                                                                   |
-| Pod `Forbidden ... violates PodSecurity` | `kubectl -n rfp-park get events`                                      | A manifest regressed under `restricted`; report to the owner, do not relax the namespace label.                                                                         |
-| PVC `Pending`                            | `kubectl -n rfp-park describe pvc`; `kubectl -n kube-system get pods` | `local-path-provisioner` not running, or no disk. Check `df -h /var/lib/rancher`.                                                                                       |
-| Pods `Pending` (Insufficient memory/cpu) | `describe pod`                                                        | Reduce replicas (`kubectl -n rfp-park scale deploy/api --replicas=1`) or bigger VM.                                                                                     |
-| Readiness probe failing                  | `describe pod`, logs                                                  | The API/web may still be starting; wait 60 s; note `/ready` does not exist yet (probes use `/health`).                                                                  |
-| Web 502 on `/api`                        | `kubectl -n rfp-park logs deploy/web`                                 | NetworkPolicy or API down; check `get endpoints api`.                                                                                                                   |
+| Symptom                                  | Diagnose                                                              | Fix                                                                                                                                                                                                       |
+| ---------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ImagePullBackOff` / `ErrImagePull`      | `kubectl -n rfp-park describe pod <p>` (Events)                       | `unauthorized`: package private -> make public or pull secret. `not found`: wrong tag, check the workflow run produced that SHA. `no match for platform`: non-amd64 VM.                                   |
+| `CrashLoopBackOff`                       | `kubectl -n rfp-park logs <p> --previous`                             | Postgres: bad password / permissions on the PV. API: env missing (secret keys), DB unreachable. Read-only FS errors: report, manifests need a writable mount.                                             |
+| `CreateContainerConfigError`             | `describe pod`                                                        | Missing secret `park-secrets` or key.                                                                                                                                                                     |
+| Pod `Forbidden ... violates PodSecurity` | `kubectl -n rfp-park get events`                                      | A manifest regressed under `restricted`; report to the owner, do not relax the namespace label.                                                                                                           |
+| PVC `Pending`                            | `kubectl -n rfp-park describe pvc`; `kubectl -n kube-system get pods` | `local-path-provisioner` not running, or no disk. Check `df -h /var/lib/rancher`.                                                                                                                         |
+| Pods `Pending` (Insufficient memory/cpu) | `describe pod`                                                        | Reduce replicas (`kubectl -n rfp-park scale deploy/api --replicas=1`) or bigger VM.                                                                                                                       |
+| Readiness probe failing                  | `describe pod`, logs                                                  | The API/web may still be starting; wait 60 s; the API readiness probe is `/ready` (checks PostgreSQL); a 503 there means the DB is unreachable or migrations have not run (check the `migrate` Job logs). |
+| Web 502 on `/api`                        | `kubectl -n rfp-park logs deploy/web`                                 | NetworkPolicy or API down; check `get endpoints api`.                                                                                                                                                     |
 
 Rollback: `sudo k3s kubectl delete -k showcase/deploy/k8s` removes workloads, Services, NetworkPolicies **and the
 namespace**; PVCs live in the namespace, so this deletes Postgres/Redis data. Confirm explicitly. To keep data, instead
@@ -351,8 +353,8 @@ Owner checklist (browser, plus a phone if possible):
 - [ ] The two other apps still respond.
 - [ ] Certificate valid and HSTS present (`curl -sI`).
 
-Known gaps by design (do not treat as failures): DB migrations job is a placeholder; no `/ready`; worker has no probe;
-API/worker do not yet read `DATABASE_URL` / `REDIS_URL`; Umami, guestbook and Control Tower not deployed.
+Known gaps by design (do not treat as failures): worker has no probe;
+the worker does not yet read `DATABASE_URL` / `REDIS_URL` and Redis is not part of `/ready`; Umami, guestbook and Control Tower not deployed.
 
 Rollback plan (cheapest first, each needs confirmation):
 

@@ -25,14 +25,14 @@ flowchart LR
 
 ## Status dos passos
 
-| Passo | O que acontece                                           | Risco                                     | Status     |
-| ----- | -------------------------------------------------------- | ----------------------------------------- | ---------- |
-| 0     | Coleta de infos (SO, RAM, Docker, Caddy, portas, DNS)    | 🟢 só leitura                             | ⬜ a fazer |
-| 1     | Instala K3s fixado, sem Traefik, NodePort só em loopback | 🟡 muda a VM (Docker e apps seguem)       | ⬜ a fazer |
-| 2     | Cria namespace e secrets (valores nunca vão pro chat)    | 🟡 cria recursos                          | ⬜ a fazer |
-| 3     | Aplica manifests com imagens `sha-<curto>`               | 🟡 sobe Postgres, Redis, API, web, worker | ⬜ a fazer |
-| 4     | Bloco do Caddy, `caddy validate` + `reload`, HTTPS       | 🟠 mexe no Caddyfile (com backup)         | ⬜ a fazer |
-| 5     | Smoke test e plano de rollback                           | 🟢 leitura                                | ⬜ a fazer |
+| Passo | O que acontece                                                                                                      | Risco                                     | Status     |
+| ----- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ---------- |
+| 0     | Coleta de infos (SO, RAM, Docker, Caddy, portas, DNS)                                                               | 🟢 só leitura                             | ⬜ a fazer |
+| 1     | Instala K3s fixado, sem Traefik, NodePort só em loopback                                                            | 🟡 muda a VM (Docker e apps seguem)       | ⬜ a fazer |
+| 2     | Cria namespace e 4 secrets: admin do Postgres, usuário da API, Redis e chave do cookie (valores nunca vão pro chat) | 🟡 cria recursos                          | ⬜ a fazer |
+| 3     | Aplica manifests com imagens `sha-<curto>`                                                                          | 🟡 sobe Postgres, Redis, API, web, worker | ⬜ a fazer |
+| 4     | Bloco do Caddy, `caddy validate` + `reload`, HTTPS                                                                  | 🟠 mexe no Caddyfile (com backup)         | ⬜ a fazer |
+| 5     | Smoke test e plano de rollback                                                                                      | 🟢 leitura                                | ⬜ a fazer |
 
 Legenda: 🟢 seguro, 🟡 altera a VM mas reversível, 🟠 atenção, 🔴 destrutivo (sempre com confirmação explícita).
 
