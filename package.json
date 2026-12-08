@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "A Docker-first, security-minded Node.js architecture cookbook.",
+  "license": "MIT",
   "type": "module",
   "packageManager": "npm@11.19.1",
   "engines": {
