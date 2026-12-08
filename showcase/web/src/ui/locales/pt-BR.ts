@@ -1,0 +1,228 @@
+import type { Messages } from './en.js';
+
+export const ptBR: Messages = {
+  brand: 'Parque Pronto para Produção',
+  hud: {
+    zones: 'Zonas',
+    stops: '{done}/{total} paradas',
+    zoneTitle: '{zone}: {done} de {total} paradas concluídas',
+    language: 'Idioma',
+    sound: 'O som chega em breve',
+    textMode: 'Modo texto',
+    textModeHelp: 'Alterna entre o parque em 3D e uma versão em texto acessível',
+    carColor: 'Cor do carro',
+    colors: {
+      coral: 'Coral',
+      butter: 'Manteiga',
+      mint: 'Menta',
+      sky: 'Céu',
+      lilac: 'Lilás',
+      bubblegum: 'Chiclete',
+    },
+  },
+  zones: {
+    entrance: 'Entrada',
+    foundations: 'Fundamentos',
+    speed: 'Velocidade',
+    identity: 'Identidade',
+    async: 'Assíncrono',
+    quality: 'Qualidade',
+    operations: 'Operações',
+  },
+  stationNames: {
+    'main-gate': 'Portão Principal',
+    'ticket-booth': 'Bilheteria',
+    'park-map': 'Quiosque do Mapa',
+    lockers: 'Armários',
+    'locker-keys': 'Chaves dos Armários',
+    popcorn: 'Barraca de Pipoca',
+    turnstile: 'Catraca',
+    wristband: 'Estação da Pulseira',
+    'roller-coaster': 'Montanha-Russa',
+    'ferris-wheel': 'Roda-Gigante',
+    'log-flume': 'Tobogã de Troncos',
+    'safety-inspection': 'Inspeção de Segurança',
+    'high-striker': 'Marreta de Força',
+    'container-dock': 'Doca de Contêineres',
+    'control-tower': 'Torre de Controle',
+    'hall-of-fame': 'Hall da Fama',
+  },
+  welcome: {
+    title: 'Bem-vindo ao parque!',
+    pitch:
+      'Dirija um carrinho de brinquedo por um parque de diversões onde cada atração ensina uma ferramenta real de produção, e cada atração conversa com um backend de verdade.',
+    controlsTitle: 'Como jogar',
+    drive: 'Dirigir',
+    driveKeys: 'WASD ou setas do teclado, ou o joystick em telas de toque',
+    interact: 'Visitar uma parada',
+    interactKeys: 'Aperte E (ou toque no aviso) quando estiver perto de uma barraca',
+    real: 'Todas as paradas são ao vivo',
+    realText:
+      'Requisições, latência, erros e cabeçalhos de verdade. Nada nestas atrações é de mentirinha.',
+    start: 'Ligar o motor',
+  },
+  prompt: 'Aperte E / Toque para visitar {station}',
+  panel: {
+    close: 'Fechar',
+    zone: 'Zona',
+    tools: 'Ferramentas',
+    whatItIs: 'O que é',
+    liveDemo: 'Demo ao vivo',
+    howItWorks: 'Como funciona aqui',
+    readMore: 'Saiba mais',
+    done: 'Parada concluída',
+    todo: 'Ainda não concluída',
+    soonTitle: 'Em construção',
+    soonText:
+      'Esta atração ainda está sendo construída. Volte em breve, o parque abre uma atração por vez.',
+    loading: 'Carregando a demo...',
+    demoFailed: 'A demo não conseguiu iniciar. Tente de novo.',
+  },
+  textMode: {
+    title: 'Parque Pronto para Produção, edição em texto',
+    intro:
+      'Todas as paradas do parque em uma lista simples. As demos ao vivo funcionam aqui também e chamam o mesmo backend real.',
+    stop: 'Parada {n} de {total}',
+  },
+  footer: {
+    madeFor: 'Feito para',
+    github: 'Repositório no GitHub',
+    template: 'Use este template',
+    license: 'Licença',
+    nav: 'Links do projeto',
+    heart: 'amor',
+  },
+  card: {
+    request: 'Requisição',
+    status: 'Status',
+    latency: 'Ida e volta',
+    total: 'total',
+    server: 'servidor',
+    requestId: 'Id da requisição',
+    body: 'Corpo da resposta',
+    sentBody: 'Corpo enviado',
+    show: 'Mostrar JSON',
+    pending: 'Esperando o servidor...',
+    networkError: 'Não foi possível alcançar o servidor. A API está rodando?',
+    timeout: 'O servidor demorou mais de 8 segundos para responder.',
+    invalidResponse: 'O servidor respondeu, mas fora do formato que o contrato promete.',
+    none: 'n/d',
+  },
+  timeline: { pending: 'aguardando', active: 'em andamento', done: 'concluído', error: 'falhou' },
+  stations: {
+    'main-gate': {
+      what: 'Todo visitante entra por um único portão. Em produção, esse portão é um proxy reverso (Caddy) que cuida do HTTPS e repassa o tráfego para a API, enquanto o Helmet carimba cabeçalhos de segurança em cada resposta, como um guarda revistando bolsas. Bata na porta e veja o que o servidor real diz sobre a sua conexão.',
+      tools: ['HTTPS', 'Caddy', 'Helmet'],
+      how: [
+        'O Caddy na VM encerra o TLS e repassa as requisições para a API em localhost.',
+        'A API só confia no X-Forwarded-Proto vindo do próprio proxy (trust proxy = loopback), então visitantes não conseguem fingir HTTPS.',
+        'O Helmet adiciona a cada resposta os cabeçalhos de segurança listados abaixo.',
+        'O endpoint do portão devolve apenas uma lista fixa de nomes de cabeçalhos, nunca algo enviado pelo visitante.',
+      ],
+    },
+    'ticket-booth': {
+      what: 'Um ingresso precisa de campos válidos, ou a bilheteria recusa. A API confere o corpo de cada requisição com um schema Zod, e dados inválidos recebem um 400 com formato de erro estável. Nunca confie no navegador: valide sempre no servidor.',
+      tools: ['REST', 'Zod', 'Códigos de status HTTP'],
+      how: [
+        'POST /api/v1/tickets lê o corpo com o mesmo schema Zod que o app web importa do pacote compartilhado.',
+        'Nomes são aparados, normalizados em NFC e limitados a letras, espaços, hífens, apóstrofos e pontos.',
+        'Entrada inválida devolve 400 com { error: { code, message, details[] } }, e o cliente mostra mensagens precisas.',
+        'O limite de corpo é 16 KB, então cargas gigantes são recusadas cedo.',
+      ],
+    },
+    'park-map': {
+      what: 'O mapa lista todas as rotas do parque. OpenAPI é uma descrição legível por máquinas de uma API: caminhos, métodos, entradas e saídas. O Swagger UI a transforma em uma página clicável para testar, e o mesmo arquivo pode gerar clientes e testes.',
+      tools: ['OpenAPI 3.1', 'Swagger UI'],
+      how: [
+        'O documento OpenAPI é gerado dos mesmos schemas Zod que validam as requisições, então a documentação não se afasta do código.',
+        'GET /openapi.json serve o documento bruto; a lista abaixo é lida dele ao vivo.',
+        'GET /docs serve o Swagger UI com scripts da própria API, o que mantém a CSP rígida.',
+        'Uma futura API em Rust só precisa respeitar o mesmo contrato para substituir esta.',
+      ],
+    },
+  },
+  links: {
+    repoApi: 'Repo: showcase/api',
+    helmet: 'Documentação do Helmet',
+    mdnHeaders: 'MDN: cabeçalhos de segurança HTTP',
+    caddy: 'Caddy: HTTPS automático',
+    zod: 'Documentação do Zod',
+    mdnStatus: 'MDN: códigos de status HTTP',
+    openapi: 'Especificação OpenAPI',
+    swagger: 'Swagger UI',
+  },
+  demo: {
+    gate: {
+      knock: 'Bater no portão',
+      knockAgain: 'Bater de novo',
+      steps: ['Batendo no portão', 'O guarda confere sua bolsa', 'Pode entrar'],
+      protocol: 'Protocolo',
+      tls: 'TLS',
+      http: 'Versão do HTTP',
+      noTls: 'nenhum',
+      headersTitle: 'Cabeçalhos de segurança desta resposta',
+      headersEmpty: 'Nenhum cabeçalho de segurança foi informado.',
+      httpNote:
+        'Você está em HTTP simples (um ambiente de desenvolvimento local), então não há TLS. Em produção o Caddy serve HTTPS na frente da API.',
+      headers: {
+        'content-security-policy':
+          'Diz ao navegador quais scripts, estilos e imagens podem carregar, o que bloqueia a maior parte do código injetado.',
+        'cross-origin-opener-policy':
+          'Isola esta página de outras janelas, para que elas não consigam mexer nela.',
+        'cross-origin-resource-policy': 'Impede que outros sites incorporem nossos recursos.',
+        'origin-agent-cluster':
+          'Pede ao navegador para manter esta origem em um grupo de processos isolado.',
+        'referrer-policy': 'Controla quanto da URL da página vaza para outros sites.',
+        'strict-transport-security':
+          'Obriga os navegadores a usar HTTPS por muito tempo depois da primeira visita.',
+        'x-content-type-options':
+          'Impede o navegador de adivinhar tipos de arquivo (MIME sniffing).',
+        'x-dns-prefetch-control':
+          'Desliga consultas DNS especulativas que revelam em quais links você pode clicar.',
+        'x-download-options':
+          'Internet Explorer antigo: evita que downloads abram dentro do contexto do site.',
+        'x-frame-options': 'Impede que outros sites coloquem este em um frame (clickjacking).',
+        'x-permitted-cross-domain-policies':
+          'Proíbe plugins Flash e PDF de carregar dados entre domínios.',
+        'x-xss-protection':
+          'Vale 0 de propósito: o antigo filtro de XSS tinha falhas, e a CSP faz o trabalho de verdade.',
+      },
+    },
+    ticket: {
+      name: 'Nome do visitante',
+      namePlaceholder: 'Ada Lovelace',
+      rides: 'Brinquedos (1 a 10)',
+      submit: 'Pegar meu ingresso',
+      broken: 'Enviar um ingresso quebrado',
+      note: 'A validação do navegador está desligada de propósito, para o servidor dizer não.',
+      sending: 'Enviando...',
+      goodTitle: 'Ingresso válido emitido',
+      badTitle: 'A bilheteria recusou este ingresso',
+      ticketRides: '{n} brinquedos',
+      brokenWhy:
+        'Enviamos um nome de uma letra e 99 brinquedos. O Zod conferiu cada campo e informou cada problema com o seu caminho, então o cliente sabe exatamente o que corrigir.',
+      ownWhy:
+        'Seu ingresso não passou na validação. O servidor explica cada campo abaixo. Olhe só: agora vamos preencher um exemplo válido e enviá-lo, do jeito certo.',
+      autofill: 'Enviando um exemplo válido em instantes...',
+      seenOk: 'Ingresso válido',
+      seenBad: 'Erro de validação',
+      networkBad:
+        'A bilheteria não respondeu, então não há o que validar. Confira se a API está rodando.',
+      detailsTitle: 'O que o servidor encontrou',
+      lessonTitle: 'Por que validar no servidor?',
+      lesson:
+        'Qualquer pessoa pode ignorar o seu formulário e chamar a API direto. O servidor é o único lugar onde uma regra é realmente garantida.',
+      codeTitle: 'A regra, em Zod',
+    },
+    map: {
+      open: 'Abrir o mapa (/docs)',
+      routes: 'Rotas deste parque',
+      loading: 'Lendo o mapa...',
+      reload: 'Ler o mapa de novo',
+      used: 'Você chamou esta',
+      empty: 'O mapa não tem rotas.',
+      count: '{n} rotas',
+      summary: 'Resumo',
+    },
+  },
+};
