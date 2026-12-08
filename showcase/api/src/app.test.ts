@@ -110,3 +110,30 @@ describe('park API', () => {
     expect(denied.headers['access-control-allow-origin']).toBeUndefined();
   });
 });
+
+describe('API docs', () => {
+  it('serves an OpenAPI 3.1 document listing every route', async () => {
+    const response = await request(app).get('/openapi.json').expect(200);
+    expect(response.body.openapi).toBe('3.1.0');
+    expect(Object.keys(response.body.paths).sort()).toEqual([
+      '/api/v1/gate',
+      '/api/v1/tickets',
+      '/health',
+    ]);
+    expect(response.body.components.schemas.TicketRequest.properties.rideCount).toMatchObject({
+      minimum: 1,
+      maximum: 10,
+    });
+    expect(response.body.components.schemas).not.toHaveProperty('$schema');
+  });
+
+  it('serves Swagger UI with a strict CSP and no inline script', async () => {
+    const response = await request(app).get('/docs').expect(200);
+    expect(response.headers['content-type']).toMatch(/text\/html/);
+    expect(response.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(response.headers['content-security-policy']).toMatch(/script-src 'self';/);
+    expect(response.text).not.toMatch(/<script(?![^>]*\ssrc=)/);
+    await request(app).get('/docs/assets/swagger-ui-bundle.js').expect(200);
+    await request(app).get('/docs/init/swagger-init.js').expect(200);
+  });
+});

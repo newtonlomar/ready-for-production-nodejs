@@ -14,6 +14,7 @@ import pino from 'pino';
 import { pinoHttp } from 'pino-http';
 import { z } from 'zod';
 import { type Config, loadConfig } from './config.js';
+import { createDocsRouter } from './docs.js';
 
 export function createApp(config: Config = loadConfig()): express.Express {
   const app = express();
@@ -49,6 +50,8 @@ export function createApp(config: Config = loadConfig()): express.Express {
     })
   );
   app.use(express.json({ limit: '16kb', type: 'application/json' }));
+
+  app.use(createDocsRouter());
 
   app.get('/health', (_request, response) => response.status(200).json({ status: 'ok' }));
 
