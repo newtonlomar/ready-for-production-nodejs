@@ -1,5 +1,6 @@
 import './world/base.css';
 import type { WorldApi } from './contracts.js';
+import { mountMobile } from './mobile/index.js';
 import { createUI } from './ui/index.js';
 
 function hasWebGL(): boolean {
@@ -42,6 +43,7 @@ async function boot(): Promise<void> {
     document.documentElement.dataset['webgl'] = 'off';
     world = createNullWorld();
   }
+  if (document.documentElement.dataset['webgl'] !== 'off') mountMobile(world);
   // `?bare` hides the overlay (art-direction screenshots).
   if (!new URLSearchParams(location.search).has('bare')) createUI(world, overlay);
 }

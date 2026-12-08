@@ -140,6 +140,9 @@ export class Car {
     if (input.brake) {
       const dec = 34 * dt;
       this.speed = Math.abs(sp) <= dec ? 0 : sp - Math.sign(sp) * dec;
+    } else if (input.throttle > 0 && sp > MAX_FORWARD * (input.speedCap ?? 1) + 0.3) {
+      // Analog stick pushed less than fully: ease down to the speed it asks for.
+      this.speed -= (3 + sp * 0.4) * dt;
     } else if (input.throttle > 0) {
       this.speed +=
         (sp < 0 ? 30 : 16 * (1 - Math.max(0, sp) / (MAX_FORWARD * 1.08))) * input.throttle * dt;

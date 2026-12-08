@@ -3,6 +3,8 @@ import {
   Color,
   DirectionalLight,
   Fog,
+  Mesh,
+  Object3D,
   HemisphereLight,
   PCFShadowMap,
   PerspectiveCamera,
@@ -17,6 +19,7 @@ import { CameraRig } from './camera.js';
 import { Controls } from './controls.js';
 import { createDebugReadout } from './debug.js';
 import { PAL } from './materials.js';
+import { QualityGovernor, TIERS, detectTier, type Tier } from './quality.js';
 import { ROAD_BOUNDS, ROAD_LENGTH, tangentAt } from './road.js';
 import { createRoadMeshes } from './roadMesh.js';
 import { createScenery, type Footprint, type Reserved } from './scenery.js';
@@ -40,6 +43,11 @@ const SPEED_EVENT_INTERVAL = 0.1;
 const SHADOW_EXTENT = 20; // 40 m frustum
 const SUN_OFFSET = new Vector3(-14, 26, 10);
 
+const isUnder = (o: Object3D, root: Object3D): boolean => {
+  for (let a: Object3D | null = o; a; a = a.parent) if (a === root) return true;
+  return false;
+};
+
 /** Builds the whole toy park on `canvas` and returns the API the UI talks to. */
 export function createWorld(canvas: HTMLCanvasElement): WorldApi {
   const params = new URLSearchParams(location.search);
@@ -53,7 +61,6 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
   // three r187 removed PCFSoftShadowMap: PCFShadowMap is the soft filtered one now.
   renderer.shadowMap.type = PCFShadowMap;
@@ -67,7 +74,7 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
   scene.add(new HemisphereLight(0xf0f6ff, 0xffd2a0, 1.8));
   const sun = new DirectionalLight(0xffdcae, 2.3);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(2048, 2048); // resized by the quality tier
   const sc = sun.shadow.camera;
   sc.left = -SHADOW_EXTENT;
   sc.right = SHADOW_EXTENT;
@@ -106,12 +113,46 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
   if (camParam !== null && params.get('closed') === null)
     for (const z of ZONES) stations.setZoneOpen(z.id, true);
 
-  const controls = new Controls(
-    window.matchMedia('(pointer: coarse)').matches || params.has('joystick')
-  );
+  const controls = new Controls(canvas);
   const rig = new CameraRig(reduced);
   const topCam = new PerspectiveCamera(40, 1, 1, 1200);
   const activeCamera = (): PerspectiveCamera => (topView ? topCam : rig.camera);
+
+  // ---- Quality tier ----
+  // Shadow casters outside the car and the large rides, switched off on weak devices.
+  const casters: Mesh[] = [];
+  const bigAnchors = stations.runtime
+    .filter((s) => BIG_STATIONS.has(s.def.id))
+    .map((s) => s.anchor);
+  scene.updateMatrixWorld(true);
+  const here = new Vector3();
+  scene.traverse((o) => {
+    if (!(o instanceof Mesh) || !o.castShadow) return;
+    for (let a: Object3D | null = o; a; a = a.parent) if (a === car.root) return;
+    let keep = false;
+    if (!isUnder(o, scenery.group)) {
+      o.getWorldPosition(here);
+      keep = bigAnchors.some((b) => Math.hypot(b.x - here.x, b.z - here.z) < 19);
+    }
+    if (!keep) casters.push(o);
+  });
+  let shadowSize = 2048;
+  let tier: Tier = detectTier(params);
+  const applyTier = (next: Tier): void => {
+    tier = next;
+    const t = TIERS[next];
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, t.pixelRatioCap));
+    if (t.shadowMapSize !== shadowSize) {
+      shadowSize = t.shadowMapSize;
+      sun.shadow.mapSize.set(shadowSize, shadowSize);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
+    for (const m of casters) m.castShadow = !t.selectiveShadows;
+    scenery.setDensity(t.decor);
+    stations.setConfettiMax(t.confettiMax);
+  };
+  const governor = new QualityGovernor(tier, params.has('quality'), applyTier);
 
   const resize = (): void => {
     const w = window.innerWidth;
@@ -121,7 +162,15 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
     topCam.aspect = w / Math.max(1, h);
     topCam.updateProjectionMatrix();
   };
+  // iOS reports the old size right after a rotation: measure again once the browser settled.
+  const onRotate = (): void => {
+    resize();
+    setTimeout(resize, 250);
+  };
+
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', onRotate);
+  applyTier(tier);
   resize();
 
   const roadDir = new Vector3();
@@ -149,7 +198,12 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
   let speedTimer = 0;
 
   const autodrive = params.has('autodrive');
-  const debug = params.has('debug') ? createDebugReadout(renderer) : undefined;
+  const debug = params.has('debug')
+    ? createDebugReadout(
+        renderer,
+        () => `${tier} px${renderer.getPixelRatio().toFixed(2)} sh${shadowSize}`
+      )
+    : undefined;
 
   // ---- Loop ----
   let last = performance.now();
@@ -159,7 +213,7 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
     last = now;
     time += dt;
 
-    const input = controls.poll();
+    const input = controls.poll(car.heading, rig.heading);
     if (autodrive) {
       // Debug autopilot (`?autodrive`): follows the road at full throttle.
       input.throttle = 1;
@@ -201,7 +255,7 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
 
     // Sun follows the focus point, snapped to shadow texels to avoid shimmering.
     const f = rig.focus;
-    const texel = (SHADOW_EXTENT * 2) / 2048;
+    const texel = (SHADOW_EXTENT * 2) / shadowSize;
     const sx = Math.round(f.x / texel) * texel;
     const sz = Math.round(f.z / texel) * texel;
     sun.target.position.set(sx, 0, sz);
@@ -209,6 +263,7 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
     sun.target.updateMatrixWorld();
 
     renderer.render(scene, activeCamera());
+    governor.tick(now);
     debug?.tick(now, car.t, car.speed);
   };
 
@@ -254,6 +309,7 @@ export function createWorld(canvas: HTMLCanvasElement): WorldApi {
     dispose(): void {
       renderer.setAnimationLoop(null);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('orientationchange', onRotate);
       document.removeEventListener('visibilitychange', onVisibility);
       controls.dispose();
       debug?.dispose();

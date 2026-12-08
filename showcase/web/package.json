@@ -10,7 +10,8 @@
     "dev": "npm run build -w @rfp-park/shared && vite",
     "build": "npm run build -w @rfp-park/shared && tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "npm run build -w @rfp-park/shared && tsc -p tsconfig.json --noEmit"
+    "typecheck": "npm run build -w @rfp-park/shared && tsc -p tsconfig.json --noEmit",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests"
   },
   "dependencies": {
     "three": "0.187.0"

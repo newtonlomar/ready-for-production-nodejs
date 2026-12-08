@@ -2,8 +2,12 @@ html,
 body {
   margin: 0;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: #dff0ea;
+  /* No pull-to-refresh / rubber-band on the game page. */
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
 }
 #world {
   position: fixed;
@@ -11,8 +15,13 @@ body {
   width: 100%;
   height: 100%;
   display: block;
+  /* Game layer only: no scroll, pinch or double-tap zoom. UI panels keep their own touch-action. */
   touch-action: none;
   outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 #ui {
   position: fixed;
