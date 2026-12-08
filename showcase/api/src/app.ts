@@ -23,6 +23,8 @@ export function createApp(config: Config = loadConfig()): express.Express {
     redact: ['req.headers.authorization', 'req.headers.cookie'],
   });
   // In-memory store: enough for Zone 1. Zone 2 replaces it with PostgreSQL.
+  // Bounded so a public endpoint cannot grow memory without limit.
+  const MAX_TICKETS = 200;
   const tickets: TicketResponse[] = [];
 
   app.disable('x-powered-by');
@@ -81,6 +83,7 @@ export function createApp(config: Config = loadConfig()): express.Express {
       issuedAt: new Date().toISOString(),
     };
     tickets.push(ticket);
+    if (tickets.length > MAX_TICKETS) tickets.shift();
     return response.status(201).location(`/api/v1/tickets/${ticket.id}`).json(ticket);
   });
 
