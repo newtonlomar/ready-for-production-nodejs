@@ -78,6 +78,31 @@ jobs:
             cat "trivy-${{ matrix.name }}-${{ matrix.arch }}.txt" 2>/dev/null || echo "no report"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # Trivy cannot catch a broken module graph (e.g. a missing workspace manifest), so prove the image starts.
+      - name: Smoke test
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          run_flags=(--rm --read-only --cap-drop ALL --security-opt no-new-privileges)
+          case "$NAME" in
+            api | worker)
+              # Import modules that pull @rfp-park/shared and the runtime deps, without starting servers or connections.
+              if [ "$NAME" = api ]; then target=/app/showcase/api/dist/app.js; else target=/app/showcase/worker/dist/consumer.js; fi
+              timeout 30 docker run "${run_flags[@]}" --network none --entrypoint node "${IMAGE}:scan" \
+                --input-type=module -e "await import('${target}'); console.log('module graph ok')"
+              ;;
+            web)
+              cid=$(docker run -d "${run_flags[@]}" --tmpfs /tmp -p 127.0.0.1:18080:8080 "${IMAGE}:scan")
+              trap 'docker rm -f "$cid" >/dev/null' EXIT
+              for _ in $(seq 1 10); do
+                curl -fsS -o /dev/null http://127.0.0.1:18080/healthz && break
+                sleep 1
+              done
+              curl -fsS http://127.0.0.1:18080/healthz
+              curl -fsS -o /dev/null http://127.0.0.1:18080/
+              ;;
+          esac
       # Only reached when the scan passed; layers come from the cache above.
       - name: Push by digest
         id: push
