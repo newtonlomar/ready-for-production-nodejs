@@ -5,13 +5,13 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest",
+    "test:coverage": "NODE_OPTIONS=--experimental-vm-modules jest --coverage"
   },
   "dependencies": {
     "redis": "6.2.1"
   },
   "devDependencies": {
-    "@types/node": "26.4.0",
-    "vitest": "4.1.11"
+    "@types/node": "26.4.0"
   }
 }

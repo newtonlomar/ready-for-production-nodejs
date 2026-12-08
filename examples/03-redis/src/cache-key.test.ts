@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import { cacheKey } from './cache-key.js';
 describe('cacheKey', () => {
   it('namespaces tenant data', () =>
