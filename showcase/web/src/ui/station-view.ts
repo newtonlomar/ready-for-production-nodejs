@@ -1,16 +1,20 @@
 import type { StationId, WorldApi } from '../contracts.js';
 import type { ApiClient } from './api.js';
-import { h, icon } from './dom.js';
+import { format, h, icon } from './dom.js';
 import type { I18n } from './i18n.js';
 import type { StationText } from './locales/en.js';
-import { zoneOf, type Progress } from './progress.js';
+import { ZONES, zoneOf, type Progress } from './progress.js';
 import { createStationModule } from './stations/index.js';
+import type { Services } from './stations/types.js';
 
 export interface StationDeps {
   world: WorldApi;
   i18n: I18n;
   api: ApiClient;
   progress: Progress;
+  services: Services;
+  /** Brings the visitor to another stop (opens its panel, or scrolls to it in text mode). */
+  goTo(id: StationId): void;
 }
 
 export interface StationView {
@@ -35,12 +39,45 @@ export function createStationView(
   headingLevel: 2 | 3,
   options: { howOpen?: boolean } = {}
 ): StationView {
+  const el = h('article', { class: 'station', 'data-station': id });
+  const zone = zoneOf(id);
+  let wasLocked = deps.progress.blockingStop(zone) !== null;
+  let inner = buildStation(deps, id, headingLevel, options, el);
+  const view: StationView = {
+    el,
+    heading: inner.heading,
+    dispose() {
+      offLock();
+      inner.dispose();
+    },
+  };
+  // A locked stop unlocks live (text mode lets visitors open any stop early).
+  const offLock = deps.progress.onChange(() => {
+    const locked = deps.progress.blockingStop(zone) !== null;
+    if (wasLocked && !locked) {
+      inner.dispose();
+      inner = buildStation(deps, id, headingLevel, options, el);
+      view.heading = inner.heading;
+    }
+    wasLocked = locked;
+  });
+  return view;
+}
+
+function buildStation(
+  deps: StationDeps,
+  id: StationId,
+  headingLevel: 2 | 3,
+  options: { howOpen?: boolean },
+  el: HTMLElement
+): StationView {
   const { i18n, progress, world, api } = deps;
   const { t } = i18n;
   const messages = i18n.messages();
   const text = textFor(deps, id);
-  const module = text ? createStationModule(id) : null;
   const zone = zoneOf(id);
+  const blocker = progress.blockingStop(zone);
+  const module = text && blocker === null ? createStationModule(id) : null;
 
   const badge = h('span', { class: 'done-badge' });
   const paintBadge = (): void => {
@@ -78,8 +115,28 @@ export function createStationView(
       : null
   );
 
-  const el = h('article', { class: 'station', 'data-station': id }, head);
+  el.replaceChildren(head);
   const sub = headingLevel === 2 ? 'h3' : 'h4';
+
+  if (blocker !== null) {
+    const previous = ZONES[ZONES.indexOf(zone) - 1] ?? 'entrance';
+    const names = { zone: t(`zones.${previous}`), station: t(`stationNames.${blocker}`) };
+    el.append(
+      h(
+        'section',
+        { class: 'soon locked' },
+        icon('lock', 28),
+        h('p', { class: 'soon-title' }, format(t('panel.lockedTitle'), names)),
+        h('p', {}, format(t('panel.lockedText'), names)),
+        h(
+          'button',
+          { class: 'btn btn-primary', type: 'button', onclick: () => deps.goTo(blocker) },
+          format(t('panel.lockedGo'), names)
+        )
+      )
+    );
+    return { el, heading, dispose: offProgress };
+  }
 
   if (!text) {
     el.append(
@@ -144,6 +201,7 @@ export function createStationView(
     demo.append(h('p', { class: 'muted' }, t('panel.loading')));
     const host = h('div', { class: 'demo-body' });
     const context = {
+      services: deps.services,
       t,
       messages,
       api,

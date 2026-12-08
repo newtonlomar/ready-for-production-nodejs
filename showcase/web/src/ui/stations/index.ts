@@ -1,4 +1,6 @@
 import type { StationId } from '../../contracts.js';
+import { createLockerKeys } from './locker-keys.js';
+import { createLockers } from './lockers.js';
 import { createMainGate } from './main-gate.js';
 import { createParkMap } from './park-map.js';
 import { createTicketBooth } from './ticket-booth.js';
@@ -9,6 +11,8 @@ const FACTORIES: Partial<Record<StationId, () => StationModule>> = {
   'main-gate': createMainGate,
   'ticket-booth': createTicketBooth,
   'park-map': createParkMap,
+  lockers: createLockers,
+  'locker-keys': createLockerKeys,
 };
 
 export function createStationModule(id: StationId): StationModule | null {
