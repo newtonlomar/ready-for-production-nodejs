@@ -29,13 +29,19 @@ export interface Hud {
   refresh(): void;
   /** Applies the stored car color to the world. */
   restoreColor(): void;
+  color(): string;
+  /** Sets the color from outside (the server is the source of truth for a saved locker). */
+  setColor(hex: string): void;
+  /** Fires when the visitor picks a color in the HUD. */
+  onColor(listener: (hex: string) => void): () => void;
 }
 
 export function createHud(deps: HudDeps): Hud {
   const { world, i18n, progress } = deps;
   const el = h('header', { class: 'hud' });
+  const colorListeners = new Set<(hex: string) => void>();
   let color = readStorage(COLOR_KEY) ?? CAR_COLORS[0].hex;
-  if (!CAR_COLORS.some((entry) => entry.hex === color)) color = CAR_COLORS[0].hex;
+  if (!/^#[0-9a-f]{6}$/.test(color)) color = CAR_COLORS[0].hex;
 
   const build = (): void => {
     const { t } = i18n;
@@ -161,5 +167,17 @@ export function createHud(deps: HudDeps): Hud {
     el,
     refresh: () => keepFocus(build),
     restoreColor: () => world.setCarColor(color),
+    color: () => color,
+    setColor(hex) {
+      color = hex;
+      writeStorage(COLOR_KEY, hex);
+      world.setCarColor(hex);
+      keepFocus(build);
+      for (const listener of colorListeners) listener(hex);
+    },
+    onColor(listener) {
+      colorListeners.add(listener);
+      return () => colorListeners.delete(listener);
+    },
   };
 }

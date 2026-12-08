@@ -41,7 +41,7 @@ export function createTextMode(deps: StationDeps): TextMode {
       list.append(
         h(
           'li',
-          { class: 'stop-item' },
+          { class: 'stop-item', id: `stop-${station.id}` },
           h('p', { class: 'stop-count' }, format(t('textMode.stop'), { n: index + 1, total })),
           h('div', { class: 'stop-card' }, slot)
         )

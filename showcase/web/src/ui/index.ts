@@ -1,13 +1,14 @@
 import type { StationId, WorldApi } from '../contracts.js';
 import { createApiClient } from './api.js';
 import { createFooter } from './footer.js';
-import { createHud } from './hud.js';
+import { createHud, type Hud } from './hud.js';
 import { createI18n } from './i18n.js';
 import { createPanel } from './panel.js';
 import { createProgress } from './progress.js';
 import { createPrompt } from './prompt.js';
 import { readStorage, writeStorage } from './storage.js';
 import { createTextMode } from './text-mode.js';
+import type { Services, VisitorLocker } from './stations/types.js';
 import { createWelcome } from './welcome.js';
 import './styles.css';
 
@@ -21,12 +22,35 @@ function isEditable(target: EventTarget | null): boolean {
   );
 }
 
+const SYNC_DELAY_MS = 600;
+
 /** Mounts the HTML overlay (HUD, panels, footer, i18n) on top of the 3D canvas. */
 export function createUI(world: WorldApi, root: HTMLElement): void {
   const i18n = createI18n();
   const api = createApiClient();
   const progress = createProgress(world);
-  const deps = { world, i18n, api, progress };
+  const lockerState: { current: VisitorLocker | null; existedAtLoad: boolean } = {
+    current: null,
+    existedAtLoad: false,
+  };
+  let hudRef: Hud | null = null;
+  const services: Services = {
+    carColor: () => hudRef?.color() ?? '#ff8a7a',
+    onColor: (listener) => hudRef?.onColor(listener) ?? (() => undefined),
+    locker: () => lockerState.current,
+    setLocker: (locker) => {
+      lockerState.current = locker;
+    },
+    lockerExistedAtLoad: () => lockerState.existedAtLoad,
+  };
+  const deps = {
+    world,
+    i18n,
+    api,
+    progress,
+    services,
+    goTo: (id: StationId): void => goToStation(id),
+  };
 
   const textMode = createTextMode(deps);
   const panel = createPanel(deps);
@@ -45,6 +69,7 @@ export function createUI(world: WorldApi, root: HTMLElement): void {
     },
   });
 
+  hudRef = hud;
   const prompt = createPrompt(i18n, progress, (id) => openStation(id));
   const footer = createFooter(i18n);
 
@@ -60,6 +85,16 @@ export function createUI(world: WorldApi, root: HTMLElement): void {
     prompt.setSuppressed(blocked);
     layer.dataset.panel = panel.isOpen() ? 'open' : 'closed';
   };
+
+  function goToStation(id: StationId): void {
+    if (isTextMode()) {
+      const target = document.getElementById(`stop-${id}`);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target?.querySelector<HTMLElement>('.station-title')?.focus({ preventScroll: true });
+    } else {
+      panel.open(id);
+    }
+  }
 
   function openStation(id: StationId): void {
     if (welcome.isOpen()) return;
@@ -123,8 +158,42 @@ export function createUI(world: WorldApi, root: HTMLElement): void {
     }
   });
 
+  // The server is the source of truth: a saved locker decides the car color on load.
+  async function loadLocker(): Promise<void> {
+    const result = await api.getLocker();
+    if (!result.ok) return;
+    const { nickname, carColor } = result.data;
+    lockerState.current = { nickname, carColor };
+    lockerState.existedAtLoad = true;
+    hud.setColor(carColor);
+    showToast(i18n.t('hud.welcomeBack', { name: nickname }));
+  }
+
+  // After a locker exists, picking a new color is saved to it too (debounced).
+  let syncTimer: ReturnType<typeof setTimeout> | undefined;
+  hud.onColor((hex) => {
+    const locker = lockerState.current;
+    if (!locker || locker.carColor === hex) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      void api.putLocker({ nickname: locker.nickname, carColor: hex }).then((result) => {
+        if (result.ok) lockerState.current = { nickname: result.data.nickname, carColor: hex };
+      });
+    }, SYNC_DELAY_MS);
+  });
+
+  function showToast(message: string): void {
+    const toast = document.createElement('p');
+    toast.className = 'toast';
+    toast.setAttribute('role', 'status');
+    toast.textContent = message;
+    layer.append(toast);
+    setTimeout(() => toast.remove(), 5200);
+  }
+
   if (readStorage(TEXT_MODE_KEY) === '1') root$().dataset.webgl = 'off';
   hud.restoreColor();
+  void loadLocker();
   applyTextMode();
   if (!isTextMode()) welcome.showIfFirstVisit();
 }
