@@ -21,4 +21,4 @@ Use a separate disposable database, migrate it once, and clean data between test
 
 Avoid snapshots of large responses, mocks that duplicate the implementation, and private function calls. Tests should make a refactor safe, not freeze the code’s shape.
 
-Further reading: [Google testing blog](https://testing.googleblog.com/), [Martin Fowler on test pyramid](https://martinfowler.com/articles/practical-test-pyramid.html), and [Vitest](https://vitest.dev/guide/).
+Further reading: [Google testing blog](https://testing.googleblog.com/), [Martin Fowler on test pyramid](https://martinfowler.com/articles/practical-test-pyramid.html), and [Jest](https://jestjs.io/docs/getting-started).
