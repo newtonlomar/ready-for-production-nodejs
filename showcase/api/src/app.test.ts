@@ -8,6 +8,13 @@ const app = createApp(
   loadConfig({ CORS_ORIGINS: 'https://app.example.test', LOG_LEVEL: 'silent', NODE_ENV: 'test' })
 );
 
+describe('config', () => {
+  it('listens on loopback unless HOST says otherwise', () => {
+    expect(loadConfig({}).HOST).toBe('127.0.0.1');
+    expect(loadConfig({ HOST: '0.0.0.0' }).HOST).toBe('0.0.0.0');
+  });
+});
+
 describe('park API', () => {
   it('reports a health status', async () => {
     await request(app).get('/health').expect(200).expect({ status: 'ok' });

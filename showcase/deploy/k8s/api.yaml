@@ -4,6 +4,7 @@ metadata:
   name: api-config
 data:
   NODE_ENV: production
+  HOST: 0.0.0.0
   PORT: '3000'
   LOG_LEVEL: info
   CORS_ORIGINS: https://ready-for-production.newtonlomar.com.br

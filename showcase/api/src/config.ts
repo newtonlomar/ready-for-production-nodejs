@@ -12,6 +12,8 @@ const environmentSchema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // Interface to listen on. Loopback by default so a dev server is never exposed to the LAN; containers set 0.0.0.0.
+  HOST: z.string().trim().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
   // Express "trust proxy" setting: 'loopback' (Caddy on the same host), a hop count, or a CIDR list.
   TRUST_PROXY: z.string().trim().min(1).default('loopback'),

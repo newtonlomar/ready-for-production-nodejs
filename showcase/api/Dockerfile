@@ -12,6 +12,8 @@ RUN npm run build -w @rfp-park/api
 
 FROM node:24.23.0-alpine
 ENV NODE_ENV=production
+# Inside a container the port is published by the runtime, so listen on all interfaces here (default is loopback).
+ENV HOST=0.0.0.0
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY showcase/shared/package.json showcase/shared/package.json

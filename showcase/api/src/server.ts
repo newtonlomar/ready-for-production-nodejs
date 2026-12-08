@@ -18,8 +18,8 @@ if (!managedRedis)
   );
 const server = createServer(createApp(config, { pool, redis: managedRedis?.redis }));
 
-server.listen(config.PORT, () => {
-  console.log(`Park API listening on port ${config.PORT}`);
+server.listen(config.PORT, config.HOST, () => {
+  console.log(`Park API listening on ${config.HOST}:${config.PORT}`);
 });
 
 function shutDown(signal: NodeJS.Signals): void {
