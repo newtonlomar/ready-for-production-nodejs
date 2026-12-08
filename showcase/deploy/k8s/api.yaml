@@ -73,7 +73,7 @@ spec:
             httpGet: { path: /health, port: http }
             initialDelaySeconds: 10
             periodSeconds: 10
-          readinessProbe: # /ready checks the database (Redis joins in the speed zone)
+          readinessProbe: # /ready checks the database and Redis
             httpGet: { path: /ready, port: http }
             periodSeconds: 5
           volumeMounts:

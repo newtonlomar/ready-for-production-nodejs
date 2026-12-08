@@ -82,7 +82,18 @@ is host Caddy -> web Caddy -> api; confirm on the VM that the real address ends 
 ## Pending
 
 - Migrations run as the `migrate` Job (`k8s/migrations-job.yaml`) / compose `migrate` service; see `showcase/api/migrations/README.md`.
-- `/ready` endpoint (DB + Redis) to replace `/health` in readiness probes; worker liveness probe.
+- Worker liveness probe.
 - Umami analytics (needs its own database, secret and a CSP update).
 - Guestbook GitHub App secret, cookie signing secret, Control Tower ServiceAccount + RBAC.
-- Worker and API env vars (`DATABASE_URL`, `REDIS_URL`) are wired but not yet read by the code.
+- The worker does not read `DATABASE_URL`/`REDIS_URL` yet (the API does).
+
+### Redis in the API
+
+The API readiness probe (`/ready`) checks PostgreSQL and Redis. Redis outages are handled per feature:
+
+- Popcorn cache: falls back to PostgreSQL (`X-Cache: BYPASS`); PostgreSQL is the source of truth.
+- Global per-IP rate limit (300/min on `/api`): fails OPEN with a warning. A protection layer must not turn into an outage.
+- Turnstile demo (5 passes/10 s per visitor): fails CLOSED (503). Without the counter the route has no meaning and
+  would silently allow everything.
+
+`HOST` defaults to `127.0.0.1`; the container images, compose and k3s set `HOST=0.0.0.0` explicitly.
