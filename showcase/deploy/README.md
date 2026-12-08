@@ -1,0 +1,86 @@
+# Deploy
+
+Local full stack (Docker Compose) and a K3s kustomize base for the Ready for Production Park.
+
+## Local: Docker Compose
+
+```bash
+cd showcase/deploy
+cp .env.example .env        # then set POSTGRES_PASSWORD and REDIS_PASSWORD
+docker compose up --build   # web on http://127.0.0.1:8080, api on 127.0.0.1:3000
+docker compose down         # add -v to drop the rfp-park_* volumes
+```
+
+All services run with `cap_drop: ALL`, `no-new-privileges`, memory and PID limits, and (except Postgres' data dir) a
+read-only root filesystem. Postgres keeps only the five capabilities its entrypoint needs to drop privileges.
+Every published port is bound to loopback.
+
+## K3s
+
+```mermaid
+flowchart LR
+  U[Browser] -->|HTTPS 443| C[Host Caddy or nginx<br/>TLS + HSTS]
+  C -->|127.0.0.1:30080| NP[NodePort web-nodeport]
+  subgraph K3s namespace rfp-park
+    NP --> W[web: Caddy + static build]
+    W -->|/api /docs /health| A[api x2]
+    A --> P[(postgres StatefulSet<br/>PVC 2Gi)]
+    A --> R[(redis<br/>PVC 512Mi)]
+    K[worker] --> P
+    K --> R
+  end
+```
+
+Apply (K3s installed with `--disable traefik`):
+
+```bash
+kubectl apply -f showcase/deploy/k8s/namespace.yaml
+kubectl -n rfp-park create secret generic park-secrets \
+  --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 24)" \
+  --from-literal=REDIS_PASSWORD="$(openssl rand -hex 24)"
+# pin real tags first: (cd showcase/deploy/k8s && kustomize edit set image rfp-park-api=ghcr.io/newtonlomar/rfp-park-api:<tag>)
+kubectl apply -k showcase/deploy/k8s
+```
+
+Images are referenced as `rfp-park-{web,api,worker}` in the manifests and rewritten to
+`ghcr.io/newtonlomar/rfp-park-<name>:<tag>` by the `images:` block in `k8s/kustomization.yaml`.
+Requests total about 570m CPU and 830 MiB; limits are set on every container.
+
+Host proxy: `caddy/ready-for-production.caddy` (preferred) or `nginx/ready-for-production.conf` (certbot notes inside).
+
+### NodePort exposure
+
+A K3s NodePort is opened by kube-proxy on every node interface, not only loopback, so `30080` would be reachable
+from the internet. Pick one:
+
+- Firewall: block inbound `30080` on the VM (`ufw deny 30080/tcp`, cloud security group). Docker-published ports can
+  bypass ufw, but K3s NodePorts go through iptables/nftables chains that ufw rules on `INPUT` do cover; verify with
+  an external `curl`.
+- Restrict kube-proxy: K3s flag `--kube-proxy-arg=nodeport-addresses=127.0.0.0/8` (config file:
+  `kube-proxy-arg: ["nodeport-addresses=127.0.0.0/8"]`), so the NodePort only answers on loopback.
+
+### TRUST_PROXY in the cluster
+
+The API defaults to `TRUST_PROXY=loopback`, which fits Caddy on the same host. In Kubernetes the TCP peer is the web
+pod (pod CIDR) or a kube-proxy-translated node address, never `127.0.0.1`, so `loopback` would ignore
+`X-Forwarded-For` and all visitors would share one rate-limit key. `k8s/api.yaml` therefore sets the K3s default pod
+and service CIDRs (`10.42.0.0/16,10.43.0.0/16`). Adjust if the cluster CIDRs were changed. Note the client IP chain
+is host Caddy -> web Caddy -> api; confirm on the VM that the real address ends up in the API logs.
+
+## Security notes
+
+- Every pod: `runAsNonRoot`, read-only root FS, no privilege escalation, `drop: ALL`, `RuntimeDefault` seccomp, no
+  ServiceAccount token. The namespace enforces the `restricted` Pod Security Standard.
+- NetworkPolicies: default-deny ingress; allow anywhere -> web:8080, web -> api:3000, api/worker -> postgres:5432 and
+  redis:6379. Egress is not restricted yet. (K3s enforces NetworkPolicy via its embedded controller.)
+- Secrets are created imperatively and never committed; `k8s/**/secret.yaml` is git-ignored.
+  Redis receives its password as a container arg (visible only inside the pod).
+- Web: strict CSP, nosniff, COOP, minimal Permissions-Policy, `admin off`, unprivileged port 8080.
+
+## Pending
+
+- Database migrations (`k8s/migrations-job.placeholder.yaml` is a stub, not applied).
+- `/ready` endpoint (DB + Redis) to replace `/health` in readiness probes; worker liveness probe.
+- Umami analytics (needs its own database, secret and a CSP update).
+- Guestbook GitHub App secret, cookie signing secret, Control Tower ServiceAccount + RBAC.
+- Worker and API env vars (`DATABASE_URL`, `REDIS_URL`) are wired but not yet read by the code.

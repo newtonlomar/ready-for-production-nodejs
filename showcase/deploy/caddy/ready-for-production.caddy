@@ -1,0 +1,23 @@
+# Host Caddy site block. Add to /etc/caddy/Caddyfile (or `import` it), then: sudo systemctl reload caddy
+# Caddy obtains and renews the TLS certificate automatically.
+ready-for-production.newtonlomar.com.br {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/ready-for-production.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format json
+	}
+
+	# K3s NodePort of the `web` Service (the web pod's Caddy then routes /api, /docs, /health to the API).
+	reverse_proxy 127.0.0.1:30080 {
+		header_up X-Forwarded-For {remote_host}
+	}
+}
