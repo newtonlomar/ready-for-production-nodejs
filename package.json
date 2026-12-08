@@ -11,7 +11,11 @@
     "npm": ">=11.6.1 <12"
   },
   "workspaces": [
-    "examples/*"
+    "examples/*",
+    "showcase/shared",
+    "showcase/api",
+    "showcase/worker",
+    "showcase/web"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
