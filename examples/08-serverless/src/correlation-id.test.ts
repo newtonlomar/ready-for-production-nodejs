@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import { correlationId } from './correlation-id.js';
 describe('correlationId', () => {
   it('preserves a valid incoming ID', () =>
