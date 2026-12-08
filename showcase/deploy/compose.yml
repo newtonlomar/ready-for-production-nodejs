@@ -42,7 +42,7 @@ services:
     ports: ['127.0.0.1:3000:3000']
     read_only: true
     tmpfs: [/tmp]
-    mem_limit: 256m
+    mem_limit: 384m # scrypt needs ~128 MiB per hash (one at a time)
     pids_limit: 128
     depends_on:
       migrate: { condition: service_completed_successfully }

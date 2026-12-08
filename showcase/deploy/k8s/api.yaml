@@ -68,7 +68,7 @@ spec:
             capabilities: { drop: [ALL] }
           resources:
             requests: { cpu: 100m, memory: 128Mi }
-            limits: { cpu: 300m, memory: 256Mi }
+            limits: { cpu: 300m, memory: 384Mi } # scrypt needs ~128 MiB per hash (one at a time)
           livenessProbe:
             httpGet: { path: /health, port: http }
             initialDelaySeconds: 10
