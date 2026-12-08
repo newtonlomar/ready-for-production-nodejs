@@ -1,0 +1,27 @@
+# Build from the repository root: docker build -f showcase/api/Dockerfile .
+FROM node:24.23.0-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY showcase/shared/package.json showcase/shared/package.json
+COPY showcase/api/package.json showcase/api/package.json
+RUN npm ci --ignore-scripts -w @rfp-park/api -w @rfp-park/shared --include-workspace-root
+COPY tsconfig.json ./
+COPY showcase/shared showcase/shared
+COPY showcase/api showcase/api
+RUN npm run build -w @rfp-park/api
+
+FROM node:24.23.0-alpine
+ENV NODE_ENV=production
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY showcase/shared/package.json showcase/shared/package.json
+COPY showcase/api/package.json showcase/api/package.json
+RUN npm ci --omit=dev --ignore-scripts -w @rfp-park/api -w @rfp-park/shared && npm cache clean --force
+COPY --from=build /app/showcase/shared/dist showcase/shared/dist
+COPY --from=build /app/showcase/api/dist showcase/api/dist
+COPY showcase/api/public showcase/api/public
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+CMD ["node", "showcase/api/dist/server.js"]

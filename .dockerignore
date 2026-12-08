@@ -9,3 +9,7 @@ dist
 coverage
 **/coverage
 npm-debug.log*
+showcase/deploy
+showcase/humans
+showcase/LLMs
+**/.env*
