@@ -1,23 +1,24 @@
-# Host Caddy site block. Add to /etc/caddy/Caddyfile (or `import` it), then: sudo systemctl reload caddy
-# Caddy obtains and renews the TLS certificate automatically.
-ready-for-production.newtonlomar.com.br {
+# Host Caddy site block for the park. Drop it as its own file in the folder the host Caddyfile
+# imports (e.g. `import /sites/*.caddy`), validate, then reload the host Caddy.
+#
+# TLS: the domain is proxied by Cloudflare (SSL/TLS mode "Full (strict)") and the host Caddy has
+# `auto_https off`, so it serves a Cloudflare Origin Certificate made for this hostname only.
+# Without Cloudflare, delete the `tls` line and the `:443`, and Caddy gets a public certificate itself.
+#
+# Client IP: the firewall lets only Cloudflare's IP ranges reach :443, so CF-Connecting-IP is the
+# real visitor address. Without Cloudflare use `header_up X-Forwarded-For {remote_host}` instead.
+ready-for-production.newtonlomar.com.br:443 {
+	tls /sites/certs/ready-for-production.pem /sites/certs/ready-for-production.key
 	encode zstd gzip
 
 	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
 
-	log {
-		output file /var/log/caddy/ready-for-production.log {
-			roll_size 10MiB
-			roll_keep 5
-		}
-		format json
-	}
-
-	# K3s NodePort of the `web` Service (the web pod's Caddy then routes /api, /docs, /health to the API).
+	# K3s NodePort of the `web` Service, bound to loopback only (kube-proxy nodeport-addresses).
+	# The web pod's Caddy sets the security headers and routes /api, /docs, /health to the API.
 	reverse_proxy 127.0.0.1:30080 {
-		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
 	}
 }
