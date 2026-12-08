@@ -12,3 +12,7 @@ coverage
 
 # Logs
 *.log
+
+# Pandoc guide sources (Prettier would break fenced divs)
+guides/*/humans/*.md
+guides/*/LLMs/*.md
