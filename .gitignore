@@ -6,6 +6,9 @@
 .env
 .env.*
 !.env.example
+
+# Local disk monitor (machine-specific)
+.disk-monitor/
 OS_REQUIREMENTS.local.md
 node_modules/
 dist/
