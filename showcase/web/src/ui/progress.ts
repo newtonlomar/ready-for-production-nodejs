@@ -31,6 +31,21 @@ export const STATIONS: readonly { id: StationId; zone: ZoneId }[] = [
   { id: 'hall-of-fame', zone: 'operations' },
 ];
 
+/**
+ * Stops whose panel is not built yet: they open a "Coming soon" panel and never block a zone.
+ * Remove an id from here when its panel arrives and the gating applies to it again.
+ */
+export const STUBBED: ReadonlySet<StationId> = new Set<StationId>([
+  'roller-coaster',
+  'ferris-wheel',
+  'log-flume',
+  'safety-inspection',
+  'high-striker',
+  'container-dock',
+  'control-tower',
+  'hall-of-fame',
+]);
+
 export function zoneOf(id: StationId): ZoneId {
   return STATIONS.find((station) => station.id === id)?.zone ?? 'entrance';
 }
@@ -65,20 +80,22 @@ export function createProgress(world: WorldApi): Progress {
   const listeners = new Set<() => void>();
 
   const zoneTotals: Progress['zoneTotals'] = (zone) => {
-    const stops = STATIONS.filter((station) => station.zone === zone);
+    const stops = STATIONS.filter((station) => station.zone === zone && !STUBBED.has(station.id));
     return { done: stops.filter((station) => done.has(station.id)).length, total: stops.length };
   };
 
   const blockingStop = (zone: ZoneId): StationId | null => {
     const previous = ZONES[ZONES.indexOf(zone) - 1];
     if (previous === undefined) return null;
-    return STATIONS.find((s) => s.zone === previous && !done.has(s.id))?.id ?? null;
+    return (
+      STATIONS.find((s) => s.zone === previous && !STUBBED.has(s.id) && !done.has(s.id))?.id ?? null
+    );
   };
 
   // Restore barriers opened in a previous visit.
   for (const zone of ZONES) {
     const { done: count, total } = zoneTotals(zone);
-    if (total > 0 && count === total) world.setZoneOpen(zone, true);
+    if (count === total) world.setZoneOpen(zone, true);
   }
 
   return {
@@ -94,7 +111,10 @@ export function createProgress(world: WorldApi): Progress {
       if (count === total) world.setZoneOpen(zone, true);
       for (const listener of listeners) listener();
     },
-    totals: () => ({ done: done.size, total: STATIONS.length }),
+    totals: () => ({
+      done: [...done].filter((id) => !STUBBED.has(id)).length,
+      total: STATIONS.length - STUBBED.size,
+    }),
     zoneTotals,
     onChange(listener) {
       listeners.add(listener);

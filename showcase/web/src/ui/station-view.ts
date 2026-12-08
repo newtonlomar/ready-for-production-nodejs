@@ -3,7 +3,7 @@ import type { ApiClient } from './api.js';
 import { format, h, icon } from './dom.js';
 import type { I18n } from './i18n.js';
 import type { StationText } from './locales/en.js';
-import { ZONES, zoneOf, type Progress } from './progress.js';
+import { STUBBED, ZONES, zoneOf, type Progress } from './progress.js';
 import { createStationModule } from './stations/index.js';
 import type { Services } from './stations/types.js';
 
@@ -22,6 +22,11 @@ export interface StationView {
   /** Heading element, so callers can move focus to it. */
   heading: HTMLElement;
   dispose(): void;
+}
+
+function soonTopic(deps: StationDeps, id: StationId): string {
+  const table = deps.i18n.messages().soon as Record<string, string | undefined>;
+  return table[id] ?? '';
 }
 
 function textFor(deps: StationDeps, id: StationId): StationText | null {
@@ -76,7 +81,8 @@ function buildStation(
   const messages = i18n.messages();
   const text = textFor(deps, id);
   const zone = zoneOf(id);
-  const blocker = progress.blockingStop(zone);
+  // Stubbed stops only say "coming soon": a lock would be a dead end.
+  const blocker = STUBBED.has(id) ? null : progress.blockingStop(zone);
   const module = text && blocker === null ? createStationModule(id) : null;
 
   const badge = h('span', { class: 'done-badge' });
@@ -88,6 +94,7 @@ function buildStation(
       done ? t('panel.done') : t('panel.todo')
     );
   };
+  badge.hidden = STUBBED.has(id);
   paintBadge();
   const offProgress = progress.onChange(paintBadge);
 
@@ -145,7 +152,8 @@ function buildStation(
         { class: 'soon' },
         icon('cube', 28),
         h('p', { class: 'soon-title' }, t('panel.soonTitle')),
-        h('p', {}, t('panel.soonText'))
+        h('p', {}, t('panel.soonText')),
+        h('p', { class: 'soon-learn' }, t('panel.soonLearn'), soonTopic(deps, id))
       )
     );
     return { el, heading, dispose: offProgress };
