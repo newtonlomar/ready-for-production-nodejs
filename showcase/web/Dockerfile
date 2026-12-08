@@ -1,0 +1,20 @@
+# Build from the repository root: docker build -f showcase/web/Dockerfile .
+FROM node:24.23.0-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY showcase/shared/package.json showcase/shared/package.json
+COPY showcase/web/package.json showcase/web/package.json
+RUN npm ci --ignore-scripts -w @rfp-park/web -w @rfp-park/shared --include-workspace-root
+COPY tsconfig.json ./
+COPY showcase/shared showcase/shared
+COPY showcase/web showcase/web
+RUN npm run build -w @rfp-park/web
+
+FROM caddy:2.11.9-alpine
+COPY showcase/web/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/showcase/web/dist /srv
+# Caddy needs a writable HOME/XDG dir even with admin off; mount tmpfs on /tmp when read-only.
+ENV XDG_DATA_HOME=/tmp/caddy-data XDG_CONFIG_HOME=/tmp/caddy-config
+USER 65532:65532
+EXPOSE 8080
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
