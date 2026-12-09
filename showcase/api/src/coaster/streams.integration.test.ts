@@ -48,6 +48,7 @@ suite('coaster, ferris wheel and flume (real Redis)', () => {
   const enqueue = (visitor: string, key: string = randomUUID()) =>
     request(app)
       .post('/api/v1/coaster/rides')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', as(visitor))
       .set('Idempotency-Key', key);
 
@@ -151,7 +152,11 @@ suite('coaster, ferris wheel and flume (real Redis)', () => {
     });
 
     it('requires a UUID Idempotency-Key', async () => {
-      await request(app).post('/api/v1/coaster/rides').set('Cookie', as(alice)).expect(400);
+      await request(app)
+        .post('/api/v1/coaster/rides')
+        .set('Origin', 'http://localhost:5173')
+        .set('Cookie', as(alice))
+        .expect(400);
       await enqueue(alice, 'nope').expect(400);
     });
 

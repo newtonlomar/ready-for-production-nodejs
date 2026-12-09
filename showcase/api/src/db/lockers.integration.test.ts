@@ -47,12 +47,14 @@ suite('lockers and Row-Level Security (PostgreSQL)', () => {
     await request(app).get('/api/v1/lockers/me').set('Cookie', as(alice)).expect(404);
     const created = await request(app)
       .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', as(alice))
       .send({ nickname: 'Alice', carColor: '#112233' })
       .expect(200);
     expect(lockerResponseSchema.parse(created.body).nickname).toBe('Alice');
     await request(app)
       .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', as(alice))
       .send({ nickname: 'Alice 2', carColor: '#445566' })
       .expect(200);
@@ -71,6 +73,7 @@ suite('lockers and Row-Level Security (PostgreSQL)', () => {
   it('peek returns RLS_FILTERED although the other row exists (checked as superuser)', async () => {
     await request(app)
       .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', as(bob))
       .send({ nickname: 'Bob', carColor: '#abcdef' })
       .expect(200);
@@ -161,6 +164,7 @@ suite('lockers and Row-Level Security (PostgreSQL)', () => {
     const nickname = "x'); DROP TABLE t;--";
     await request(app)
       .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', as(alice))
       .send({ nickname: nickname, carColor: '#000000' })
       .expect(200);
