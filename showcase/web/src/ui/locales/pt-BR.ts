@@ -191,7 +191,7 @@ export const ptBR: Messages = {
       ],
     },
     wristband: {
-      what: 'A pulseira prova que você está dentro. Na corda do VIP o segurança faz duas checagens: quem é você (autenticação, 401) e você pode entrar (autorização, 403). Aqui você ganha uma conta de verdade: sua senha é protegida com scrypt, e um cookie de sessão é a sua pulseira.',
+      what: 'A pulseira prova que você está dentro. Na corda do VIP o segurança faz duas checagens: quem é você (autenticação, 401) e se você pode entrar (autorização, 403). Aqui você ganha uma conta de verdade: sua senha é protegida com scrypt, e um cookie de sessão é a sua pulseira.',
       tools: ['scrypt', 'Sessões', 'Cookie HttpOnly', 'Autorização'],
       how: [
         'Senhas nunca são guardadas, só um hash scrypt com salt, lento de propósito, então cada tentativa sai cara.',
