@@ -140,13 +140,11 @@ export function createCoasterRouter(deps: CoasterDependencies): Router {
           position: (await streams.xLen(RIDE_STREAM)) + 1,
         };
         // State first, job second: by the time a worker can pick the ride, its status already exists.
-        await streams.hSet(rideKey(rideId), {
-          visitor: visitorHash,
-          status: 'queued',
-          seq: '1',
-          last: JSON.stringify(queued),
-        });
-        await streams.expire(rideKey(rideId), RIDE_STATE_TTL_SECONDS);
+        await streams.hSetWithTtl(
+          rideKey(rideId),
+          { visitor: visitorHash, status: 'queued', seq: '1', last: JSON.stringify(queued) },
+          RIDE_STATE_TTL_SECONDS
+        );
         await streams.xAdd(RIDE_STREAM, { rideId, visitor: visitorHash, createdAt: now });
         const body: RideEnqueueResponse = {
           rideId,

@@ -40,6 +40,8 @@ export interface RedisStreams {
   hSet(key: string, fields: Record<string, string>): Promise<number>;
   hGetAll(key: string): Promise<Record<string, string>>;
   expire(key: string, seconds: number): Promise<unknown>;
+  /** HSET + EXPIRE in one MULTI: a crash between them can not leave a hash that never expires. */
+  hSetWithTtl(key: string, fields: Record<string, string>, seconds: number): Promise<unknown>;
   publish(channel: string, message: string): Promise<number>;
   zAdd(key: string, score: number, member: string): Promise<number>;
   zRemRangeByScore(key: string, min: number, max: number): Promise<number>;
@@ -102,6 +104,8 @@ export function createRedis(url: string, logger: Logger): ManagedRedis {
     hSet: (key, fields) => client.hSet(key, fields),
     hGetAll: (key) => client.hGetAll(key) as Promise<Record<string, string>>,
     expire: (key, seconds) => client.expire(key, seconds),
+    hSetWithTtl: (key, fields, seconds) =>
+      client.multi().hSet(key, fields).expire(key, seconds).exec(),
     publish: (channel, message) => client.publish(channel, message),
     zAdd: (key, score, member) => client.zAdd(key, { score, value: member }),
     zRemRangeByScore: (key, min, max) => client.zRemRangeByScore(key, min, max),

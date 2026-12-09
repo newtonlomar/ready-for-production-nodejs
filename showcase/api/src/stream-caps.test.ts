@@ -13,6 +13,7 @@ const streams: RedisStreams = {
   hSet: async () => 0,
   hGetAll: async () => ({}),
   expire: async () => true,
+  hSetWithTtl: async () => [],
   publish: async () => 0,
   zAdd: async () => 1,
   zRemRangeByScore: async () => 0,
