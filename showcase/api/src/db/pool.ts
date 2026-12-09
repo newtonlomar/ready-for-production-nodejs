@@ -26,6 +26,7 @@ export async function withVisitor<T>(
   fn: (client: pg.PoolClient) => Promise<T>
 ): Promise<T> {
   const client = await pool.connect();
+  let broken = false;
   try {
     await client.query('BEGIN');
     await client.query("SELECT set_config('app.visitor_id', $1, true)", [visitorId]);
@@ -33,9 +34,12 @@ export async function withVisitor<T>(
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    // A failed ROLLBACK leaves the connection in an unknown state: destroy it instead of pooling it.
+    await client.query('ROLLBACK').catch(() => {
+      broken = true;
+    });
     throw error;
   } finally {
-    client.release();
+    client.release(broken);
   }
 }
