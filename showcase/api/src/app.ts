@@ -359,8 +359,26 @@ const errorHandler: ErrorRequestHandler = (error: unknown, request, response, ne
       message: 'Request body is not valid JSON',
     });
   }
+  // Other body-parser failures (unsupported encoding or charset -> 415, aborted request -> 400...) are the
+  // client's doing: keep their 4xx status but with a generic message, never the parser's own text.
+  const status = clientErrorStatus(error);
+  if (status !== undefined) {
+    request.log.warn({ status, type, requestId: request.id }, 'request refused');
+    return sendError(response, status, {
+      code: 'BAD_REQUEST',
+      message: 'The request could not be processed',
+    });
+  }
   request.log.error({ err: error, requestId: request.id }, 'request failed');
   sendError(response, 500, { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' });
 };
+
+function clientErrorStatus(error: unknown): number | undefined {
+  const { status, statusCode } = (error ?? {}) as { status?: unknown; statusCode?: unknown };
+  const value = typeof status === 'number' ? status : statusCode;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 400 && value < 500
+    ? value
+    : undefined;
+}
 
 class DatabaseUnavailableError extends Error {}

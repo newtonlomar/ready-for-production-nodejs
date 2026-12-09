@@ -63,6 +63,18 @@ describe('park API', () => {
     expect(response.headers.location).toBe(`/api/v1/tickets/${ticket.id}`);
   });
 
+  it('keeps the 4xx of other body-parser errors, with a generic message', async () => {
+    const response = await request(app)
+      .post('/api/v1/tickets')
+      .set('Origin', 'https://app.example.test')
+      .set('Content-Type', 'application/json')
+      .set('Content-Encoding', 'br-not-supported')
+      .send('{"visitorName":"Ana","rideCount":1}')
+      .expect(415);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
+    expect(JSON.stringify(response.body)).not.toContain('br-not-supported');
+  });
+
   it('refuses an invalid ticket with error details', async () => {
     const response = await request(app)
       .post('/api/v1/tickets')
