@@ -10,7 +10,7 @@ import {
   rideKey,
 } from '@rfp-park/shared';
 import { createClient } from 'redis';
-import { type Consumer, startConsumer } from './consumer.js';
+import { type Consumer, MAX_DELIVERIES, startConsumer } from './consumer.js';
 import { type RedisClient, redisRideStore } from './redis-store.js';
 
 const redisUrl = process.env.PARK_TEST_REDIS_URL;
@@ -153,6 +153,37 @@ suite('worker consumer (real Redis)', () => {
       JSON.parse((await admin.hGet(rideKey(rideId), 'last')) as string).workerId ?? 'live-worker'
     ).toBe('live-worker');
     await waitFor(async () => (await admin.xLen(RIDE_STREAM)) === 0);
+    expect((await admin.xPending(RIDE_STREAM, RIDE_GROUP)).pending).toBe(0);
+  }, 20_000);
+
+  it('a job that always throws is given up after MAX_DELIVERIES: failed event, acked and deleted', async () => {
+    const rideId = await enqueue();
+    const events: RideEvent[] = [];
+    await subscriber.subscribe(rideChannel(rideId), (m) =>
+      events.push(rideEventSchema.parse(JSON.parse(m)))
+    );
+    let attempts = 0;
+    const broken = {
+      ...redisRideStore(writer),
+      status: async (): Promise<string | undefined> => {
+        attempts += 1;
+        throw new Error('deterministic failure');
+      },
+    };
+    const consumer = startConsumer({
+      reader,
+      context: { ...fastContext(broken), workerId: 'poison-worker' },
+      consumerName: 'poison-worker',
+      staleMs: 50,
+      blockMs: 100,
+      claimEveryMs: 100,
+      log: quiet,
+    });
+    consumers.push(consumer);
+    await waitFor(async () => (await admin.xLen(RIDE_STREAM)) === 0, 15_000);
+    expect(attempts).toBe(MAX_DELIVERIES);
+    expect(events.map((e) => e.type)).toEqual(['failed']);
+    expect(await admin.hGet(rideKey(rideId), 'status')).toBe('failed');
     expect((await admin.xPending(RIDE_STREAM, RIDE_GROUP)).pending).toBe(0);
   }, 20_000);
 

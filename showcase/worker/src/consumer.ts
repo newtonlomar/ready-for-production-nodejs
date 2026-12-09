@@ -27,6 +27,9 @@ export interface Consumer {
 
 type Entry = { id: string; message: Record<string, string> };
 
+/** A job whose processing keeps throwing is given up on after this many deliveries (first read + claims). */
+export const MAX_DELIVERIES = 5;
+
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function startConsumer(options: ConsumerOptions): Consumer {
@@ -42,6 +45,30 @@ export function startConsumer(options: ConsumerOptions): Consumer {
     await reader.xDel(RIDE_STREAM, id);
   }
 
+  /** Times Redis has delivered this entry (XREADGROUP = 1, every XAUTOCLAIM +1). */
+  async function deliveryCount(id: string): Promise<number> {
+    const [info] = await reader.xPendingRange(RIDE_STREAM, RIDE_GROUP, id, id, 1);
+    return info?.deliveriesCounter ?? 0;
+  }
+
+  /** Poison job: emit the terminal `failed` event, then ack + delete so it is not redelivered forever. */
+  async function giveUpIfExhausted(id: string, job: RideJob): Promise<void> {
+    try {
+      const deliveries = await deliveryCount(id);
+      if (deliveries < MAX_DELIVERIES) return;
+      log.warn({ rideId: job.rideId, deliveries }, 'ride failed on every delivery, giving up');
+      await context.store.emit(job.rideId, {
+        type: 'failed',
+        reason: 'the ride could not be processed',
+        attempts: deliveries,
+      });
+      await finish(id);
+    } catch (error) {
+      // Redis hiccup: stay pending, the next claim tries again.
+      log.error({ rideId: job.rideId, err: error }, 'could not give up on a failing ride');
+    }
+  }
+
   async function handle(entry: Entry, claimed: boolean): Promise<void> {
     const parsed = rideJobSchema.safeParse(entry.message);
     if (!parsed.success) {
@@ -55,8 +82,9 @@ export function startConsumer(options: ConsumerOptions): Consumer {
       const outcome = await processRide(context, job);
       log.info({ rideId: job.rideId, outcome }, 'ride finished');
     } catch (error) {
-      // Not acked on purpose: the entry stays pending and is claimed again after STALE_MS.
+      // Not acked on purpose: the entry stays pending and is claimed again after STALE_MS, up to MAX_DELIVERIES.
       log.error({ rideId: job.rideId, err: error }, 'ride processing failed, left pending');
+      await giveUpIfExhausted(entry.id, job);
       return;
     }
     await finish(entry.id);
