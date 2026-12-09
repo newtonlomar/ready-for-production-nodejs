@@ -86,7 +86,7 @@ suite('accounts (PostgreSQL)', () => {
     expect(result.rows).toHaveLength(3);
     for (const row of result.rows) {
       expect(row.prosecdef).toBe(true);
-      expect(row.config).toContain('search_path=public, pg_temp');
+      expect(row.config).toContain('search_path=pg_catalog, public, pg_temp');
     }
   });
 });

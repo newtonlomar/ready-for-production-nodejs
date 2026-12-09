@@ -31,9 +31,37 @@ suite('migrations (PostgreSQL)', () => {
         '003_popcorn_leaderboard.sql',
         '004_wristbands.sql',
         '005_purge_old_lockers.sql',
+        '006_harden_definer_search_path.sql',
       ]);
       const { rows } = await admin.query('SELECT count(*)::int AS n FROM schema_migrations');
-      expect(rows[0].n).toBe(6);
+      expect(rows[0].n).toBe(7);
+    } finally {
+      await admin.end();
+    }
+  });
+
+  it('pins pg_catalog first in the search_path of every SECURITY DEFINER function, and PUBLIC can not CREATE in public', async () => {
+    const admin = new pg.Client({ connectionString: database.adminUrl });
+    await admin.connect();
+    try {
+      const definers = await admin.query(
+        `SELECT proname, proconfig FROM pg_proc
+          WHERE prosecdef AND pronamespace = 'public'::regnamespace ORDER BY proname`
+      );
+      expect(definers.rows.map((row) => row.proname)).toEqual([
+        'park_color_counts',
+        'park_login_lookup',
+        'park_purge_old_accounts',
+        'park_purge_old_lockers',
+        'park_upgrade_account',
+      ]);
+      for (const row of definers.rows) {
+        expect(row.proconfig).toEqual(['search_path=pg_catalog, public, pg_temp']);
+      }
+      const create = await admin.query(
+        "SELECT has_schema_privilege('park_app', 'public', 'CREATE') AS can_create"
+      );
+      expect(create.rows[0].can_create).toBe(false);
     } finally {
       await admin.end();
     }
