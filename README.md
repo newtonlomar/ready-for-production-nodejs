@@ -43,3 +43,7 @@ See [the security policy](SECURITY.md) and [working decisions](docs/DECISIONS.md
 The shared [testing guide](docs/TESTING.md) explains how examples choose unit, integration, contract, and end-to-end coverage.
 
 See the [architecture map](docs/ARCHITECTURE.md) for how the examples fit together.
+
+## Contributing
+
+Contributions are welcome, in English or Portuguese. Start with [CONTRIBUTING.md](CONTRIBUTING.md): how to report bugs, suggest rides, fix translations, run the project locally, and what a pull request needs. Security issues go through [SECURITY.md](SECURITY.md), never a public issue.
