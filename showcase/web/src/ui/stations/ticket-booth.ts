@@ -86,11 +86,15 @@ export function createTicketBooth(): StationModule {
         outcome.replaceChildren(
           h(
             'div',
-            { class: 'ticket' },
-            h('p', { class: 'ticket-title' }, copy.goodTitle),
-            h('p', { class: 'ticket-name' }, ticket.visitorName),
-            h('p', { class: 'ticket-meta' }, format(copy.ticketRides, { n: ticket.rideCount })),
-            h('code', { class: 'ticket-id' }, ticket.id)
+            { class: 'ticket-wrap' },
+            h(
+              'div',
+              { class: 'ticket' },
+              h('p', { class: 'ticket-title' }, copy.goodTitle),
+              h('p', { class: 'ticket-name' }, ticket.visitorName),
+              h('p', { class: 'ticket-meta' }, format(copy.ticketRides, { n: ticket.rideCount })),
+              h('code', { class: 'ticket-id' }, ticket.id)
+            )
           )
         );
       };
