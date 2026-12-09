@@ -14,7 +14,7 @@ Small and focused beats big and clever: one fix or one idea per pull request.
 
 ## Found a vulnerability?
 
-**Don't open a public issue.** Report it privately through the repository's **Security → Report a vulnerability** tab. See [SECURITY.md](SECURITY.md).
+**Don't open a public issue.** Report it privately through the repository's **Security → Report a vulnerability** tab. See [SECURITY.md](SECURITY.md). Maintainers: the periodic review process is in [docs/SECURITY-REVIEW.md](docs/SECURITY-REVIEW.md).
 
 ## Set up locally
 

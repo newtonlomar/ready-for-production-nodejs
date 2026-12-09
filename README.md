@@ -38,7 +38,7 @@ Visit `http://localhost:3000/health` once the first example is running. `docker 
 - Docker databases bind only to loopback and require passwords, even locally.
 - Examples validate untrusted input, keep secrets out of Git, and make their trust boundaries visible.
 
-See [the security policy](SECURITY.md) and [working decisions](docs/DECISIONS.md) for the reasoning. For the first runnable application, start with [01 — REST API](examples/01-rest-api/README.md).
+See [the security policy](SECURITY.md), [the security review process](docs/SECURITY-REVIEW.md) and [working decisions](docs/DECISIONS.md) for the reasoning. For the first runnable application, start with [01 — REST API](examples/01-rest-api/README.md).
 
 The shared [testing guide](docs/TESTING.md) explains how examples choose unit, integration, contract, and end-to-end coverage.
 
