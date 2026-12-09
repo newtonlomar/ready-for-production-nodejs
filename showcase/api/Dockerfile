@@ -1,5 +1,5 @@
 # Build from the repository root: docker build -f showcase/api/Dockerfile .
-FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY showcase/shared/package.json showcase/shared/package.json
@@ -10,7 +10,7 @@ COPY showcase/shared showcase/shared
 COPY showcase/api showcase/api
 RUN npm run build -w @rfp-park/api
 
-FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 ENV NODE_ENV=production
 # Inside a container the port is published by the runtime, so listen on all interfaces here (default is loopback).
 ENV HOST=0.0.0.0
