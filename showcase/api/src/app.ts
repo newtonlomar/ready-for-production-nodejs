@@ -40,6 +40,10 @@ import { visitorIdentity } from './visitor.js';
 export const GLOBAL_LIMIT = 300;
 export const GLOBAL_WINDOW_SECONDS = 60;
 
+/** Per-IP budget for locker writes: each one inserts a row and throws the popcorn cache away. */
+export const LOCKER_WRITE_LIMIT = 10;
+export const LOCKER_WRITE_WINDOW_SECONDS = 60;
+
 export interface AppDependencies {
   /** Pool for the non-superuser app role. Defaults to one built from DATABASE_URL (lazy: no connection until used). */
   pool?: pg.Pool | undefined;
@@ -150,17 +154,30 @@ export function createApp(
     return response.status(ready ? 200 : 503).json(body);
   });
 
-  app.put('/api/v1/lockers/me', async (request, response) => {
-    const input = lockerRequestSchema.parse(request.body);
-    const locker = await saveLocker(requirePool(), request.visitorId, input);
-    // The leaderboard counts lockers by color, so a saved locker makes the cached batch stale: throw it away.
-    const popcornBatchDiscarded = await discardPopcornBatch(redis);
-    publishParkEvent(streams, 'locker-saved');
-    return response
-      .status(200)
-      .set('Cache-Control', 'no-store')
-      .json({ ...locker, popcornBatchDiscarded });
-  });
+  // Keyed by IP, not by visitor: visitor cookies are free to rotate. FAIL CLOSED like the turnstile: a write is
+  // expensive (row insert + cache invalidation), so without a counter the route is refused instead of unbounded.
+  app.put(
+    '/api/v1/lockers/me',
+    rateLimit({
+      redis,
+      name: 'locker-write',
+      limit: LOCKER_WRITE_LIMIT,
+      windowSeconds: LOCKER_WRITE_WINDOW_SECONDS,
+      identify: (request) => request.ip ?? 'unknown',
+      failure: 'closed',
+    }),
+    async (request, response) => {
+      const input = lockerRequestSchema.parse(request.body);
+      const locker = await saveLocker(requirePool(), request.visitorId, input);
+      // The leaderboard counts lockers by color, so a saved locker makes the cached batch stale: throw it away.
+      const popcornBatchDiscarded = await discardPopcornBatch(redis);
+      publishParkEvent(streams, 'locker-saved');
+      return response
+        .status(200)
+        .set('Cache-Control', 'no-store')
+        .json({ ...locker, popcornBatchDiscarded });
+    }
+  );
 
   app.get('/api/v1/lockers/me', async (request, response) => {
     const locker = await findLocker(requirePool(), request.visitorId);

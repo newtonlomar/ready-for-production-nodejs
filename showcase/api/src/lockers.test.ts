@@ -68,7 +68,7 @@ describe('locker validation (no database)', () => {
 
   it('returns 400 with details for a bad body and for a bad peek id', async () => {
     const { pool } = fakePool();
-    const app = createApp(config, { pool });
+    const app = createApp(config, { pool, redis: new FakeRedis() });
     const bad = await request(app)
       .put('/api/v1/lockers/me')
       .set('Origin', 'http://localhost:5173')
@@ -80,10 +80,35 @@ describe('locker validation (no database)', () => {
   });
 });
 
+describe('locker write limiter', () => {
+  const put = (app: ReturnType<typeof createApp>, visitor = cookie) =>
+    request(app)
+      .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
+      .set('Cookie', visitor)
+      .send({ nickname: 'Zoe', carColor: '#ff0000' });
+
+  it('answers 429 with Retry-After after 10 writes per IP, even when the visitor cookie rotates', async () => {
+    const { pool } = fakePool([row]);
+    const app = createApp(config, { pool, redis: new FakeRedis() });
+    for (let write = 0; write < 10; write += 1) await put(app).expect(200);
+    const rotated = `${VISITOR_COOKIE}=${signVisitorId(other, config.cookieSecret)}`;
+    const blocked = await put(app, rotated).expect(429);
+    expect(apiErrorSchema.parse(blocked.body).error.code).toBe('RATE_LIMITED');
+    expect(blocked.headers['retry-after']).toBe('60');
+  });
+
+  it('fails closed (503) when Redis is missing', async () => {
+    const { pool } = fakePool([row]);
+    const response = await put(createApp(config, { pool })).expect(503);
+    expect(apiErrorSchema.parse(response.body).error.code).toBe('RATE_LIMIT_UNAVAILABLE');
+  });
+});
+
 describe('locker routes with a recording pool', () => {
   it('upserts inside a transaction with the visitor RLS context and shows the real SQL', async () => {
     const { pool, calls } = fakePool([row]);
-    const response = await request(createApp(config, { pool }))
+    const response = await request(createApp(config, { pool, redis: new FakeRedis() }))
       .put('/api/v1/lockers/me')
       .set('Origin', 'http://localhost:5173')
       .set('Cookie', cookie)
