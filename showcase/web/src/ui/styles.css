@@ -1176,7 +1176,8 @@
 .ticket-wrap {
   /* The outer shadow lives here: the mask below would clip a box-shadow, and a
      drop-shadow on the parent follows the notches instead of the rectangle. */
-  filter: drop-shadow(0 10px 12px rgb(90 50 100 / 0.26)) drop-shadow(0 2px 4px rgb(90 50 100 / 0.14));
+  filter: drop-shadow(0 10px 12px rgb(90 50 100 / 0.26))
+    drop-shadow(0 2px 4px rgb(90 50 100 / 0.14));
   animation: drop 0.6s var(--spring);
 }
 
@@ -1192,10 +1193,10 @@
     inset 0 -4px 0 rgb(120 70 110 / 0.09);
   /* Half-moon notches cut through the card, centred on each side edge. */
   mask:
-    radial-gradient(circle at left center, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) left / 51% 100%
-      no-repeat,
-    radial-gradient(circle at right center, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) right / 51% 100%
-      no-repeat;
+    radial-gradient(circle at left center, #0000 var(--notch), #000 calc(var(--notch) + 0.5px))
+      left / 51% 100% no-repeat,
+    radial-gradient(circle at right center, #0000 var(--notch), #000 calc(var(--notch) + 0.5px))
+      right / 51% 100% no-repeat;
 }
 
 .ticket-title {
