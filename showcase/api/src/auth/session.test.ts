@@ -134,17 +134,25 @@ describe('csrfGuard', () => {
       .set('Sec-Fetch-Site', 'same-origin')
       .expect(403);
   });
-  it('guards wristband routes even without a session, but not safe methods or session-less other routes', async () => {
+  it('guards every unsafe request, with or without a session, whatever the path casing', async () => {
     const forged = await request(app)
       .post('/v1/wristband/login')
       .set('Origin', 'https://evil.example')
       .expect(403);
     expect(forged.body.error.code).toBe('CSRF_REJECTED');
+    // Express routes case-insensitively, so the guard must not depend on the spelling of the path.
+    await request(app)
+      .post('/v1/WRISTBAND/login')
+      .set('Origin', 'https://evil.example')
+      .expect(403);
+    // The visitor cookie authorises writes too: no session cookie does not mean no check.
+    await request(app).put('/v1/lockers/me').expect(403);
+    await request(app).put('/v1/lockers/me').set('Sec-Fetch-Site', 'cross-site').expect(403);
     await request(app)
       .post('/v1/wristband/login')
       .set('Origin', 'https://park.example')
       .expect(200);
-    await request(app).get('/v1/lockers/me').set('Cookie', withSession).expect(200);
-    await request(app).put('/v1/lockers/me').expect(200);
+    await request(app).put('/v1/lockers/me').set('Origin', 'https://park.example').expect(200);
+    await request(app).get('/v1/lockers/me').expect(200);
   });
 });

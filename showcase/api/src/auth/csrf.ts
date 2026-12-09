@@ -1,7 +1,5 @@
 import type { RequestHandler } from 'express';
 import { sendError } from '../http.js';
-import { readCookie } from '../visitor.js';
-import { SESSION_COOKIE } from './session.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -15,14 +13,13 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * Anything else, including no signal at all, is refused. `SameSite=Lax` on the cookie is the second layer
  * (it already withholds the cookie on cross-site POSTs in modern browsers); this check does not depend on it.
  *
- * Applies to unsafe methods when the request carries a session cookie, and always to the wristband routes
- * (login and registration have no session yet, but must not be triggerable from another site either).
+ * DENY BY DEFAULT: applies to every unsafe method under /api, whatever the path or the cookies. Deciding by
+ * "has a session cookie" or by a path prefix left holes (the visitor cookie also authorises writes, and Express
+ * routing is case-insensitive, so a case-sensitive prefix test can be skipped with `/v1/WRISTBAND`).
  */
 export function csrfGuard(allowedOrigins: ReadonlySet<string>): RequestHandler {
   return (request, response, next) => {
     if (SAFE_METHODS.has(request.method)) return next();
-    const hasSession = readCookie(request.headers.cookie, SESSION_COOKIE) !== undefined;
-    if (!hasSession && !request.path.startsWith('/v1/wristband')) return next();
 
     const origin = request.headers.origin;
     if (typeof origin === 'string') {

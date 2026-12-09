@@ -71,6 +71,7 @@ describe('locker validation (no database)', () => {
     const app = createApp(config, { pool });
     const bad = await request(app)
       .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
       .send({ nickname: 'a', carColor: 'x' })
       .expect(400);
     expect(apiErrorSchema.parse(bad.body).error.details?.length).toBe(2);
@@ -84,6 +85,7 @@ describe('locker routes with a recording pool', () => {
     const { pool, calls } = fakePool([row]);
     const response = await request(createApp(config, { pool }))
       .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', cookie)
       .send({ nickname: 'Zoe', carColor: '#FF0000' })
       .expect(200);

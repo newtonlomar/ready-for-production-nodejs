@@ -38,6 +38,7 @@ describe('turnstile', () => {
     for (let pass = 1; pass <= 5; pass += 1) {
       const ok = await request(app)
         .post('/api/v1/turnstile/pass')
+        .set('Origin', 'http://localhost:5173')
         .set('Cookie', as(alice))
         .expect(200);
       expect(turnstilePassResponseSchema.parse(ok.body)).toMatchObject({ remaining: 5 - pass });
@@ -46,6 +47,7 @@ describe('turnstile', () => {
     }
     const blocked = await request(app)
       .post('/api/v1/turnstile/pass')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', as(alice))
       .expect(429);
     expect(apiErrorSchema.parse(blocked.body).error.code).toBe('RATE_LIMITED');
@@ -54,16 +56,27 @@ describe('turnstile', () => {
     expect(blocked.headers['ratelimit-reset']).toBe('10');
 
     // another visitor has their own counter; the window resets with time
-    await request(app).post('/api/v1/turnstile/pass').set('Cookie', as(bob)).expect(200);
+    await request(app)
+      .post('/api/v1/turnstile/pass')
+      .set('Origin', 'http://localhost:5173')
+      .set('Cookie', as(bob))
+      .expect(200);
     redis.advance(10_001);
-    await request(app).post('/api/v1/turnstile/pass').set('Cookie', as(alice)).expect(200);
+    await request(app)
+      .post('/api/v1/turnstile/pass')
+      .set('Origin', 'http://localhost:5173')
+      .set('Cookie', as(alice))
+      .expect(200);
   });
 
   it('fails CLOSED when Redis is down or missing', async () => {
     const redis = new FakeRedis();
     redis.down = true;
     for (const app of [createApp(config, { redis }), createApp(config)]) {
-      const response = await request(app).post('/api/v1/turnstile/pass').expect(503);
+      const response = await request(app)
+        .post('/api/v1/turnstile/pass')
+        .set('Origin', 'http://localhost:5173')
+        .expect(503);
       expect(apiErrorSchema.parse(response.body).error.code).toBe('RATE_LIMIT_UNAVAILABLE');
       expect(JSON.stringify(response.body)).not.toMatch(/ECONN|redis:|client is/i);
     }

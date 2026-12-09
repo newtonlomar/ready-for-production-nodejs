@@ -55,6 +55,7 @@ describe('park API', () => {
   it('issues a ticket', async () => {
     const response = await request(app)
       .post('/api/v1/tickets')
+      .set('Origin', 'https://app.example.test')
       .send({ visitorName: '  João ', rideCount: 3 })
       .expect(201);
     const ticket = ticketResponseSchema.parse(response.body);
@@ -65,6 +66,7 @@ describe('park API', () => {
   it('refuses an invalid ticket with error details', async () => {
     const response = await request(app)
       .post('/api/v1/tickets')
+      .set('Origin', 'https://app.example.test')
       .send({ visitorName: '<script>', rideCount: 99 })
       .expect(400);
     const body = apiErrorSchema.parse(response.body);
@@ -76,9 +78,13 @@ describe('park API', () => {
   });
 
   it('refuses a missing body and malformed JSON', async () => {
-    await request(app).post('/api/v1/tickets').expect(400);
+    await request(app)
+      .post('/api/v1/tickets')
+      .set('Origin', 'https://app.example.test')
+      .expect(400);
     const response = await request(app)
       .post('/api/v1/tickets')
+      .set('Origin', 'https://app.example.test')
       .set('Content-Type', 'application/json')
       .send('{nope')
       .expect(400);
@@ -88,6 +94,7 @@ describe('park API', () => {
   it('rejects bodies larger than 16kb with 413', async () => {
     const response = await request(app)
       .post('/api/v1/tickets')
+      .set('Origin', 'https://app.example.test')
       .send({ visitorName: 'Ana', rideCount: 1, padding: 'x'.repeat(17 * 1024) })
       .expect(413);
     expect(apiErrorSchema.parse(response.body).error.code).toBe('PAYLOAD_TOO_LARGE');
