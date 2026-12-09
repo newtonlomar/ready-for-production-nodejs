@@ -117,7 +117,7 @@ services:
 
   redis:
     <<: *hardening
-    image: redis:7.4.12-alpine
+    image: redis:8.12.0-alpine
     # Start as the image's redis user (999), like the K3s pod does. Started as root, the
     # entrypoint tries to drop privileges with setpriv, which fails under cap_drop: ALL.
     user: '999:999'
