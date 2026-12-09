@@ -63,6 +63,21 @@ describe('park API', () => {
     expect(response.headers.location).toBe(`/api/v1/tickets/${ticket.id}`);
   });
 
+  it('serves only the swagger-ui files the docs page needs', async () => {
+    await request(app).get('/docs').expect(200);
+    await request(app).get('/docs/assets/swagger-ui.css').expect(200).expect('Content-Type', /css/);
+    await request(app).get('/docs/assets/swagger-ui-bundle.js').expect(200);
+    await request(app).get('/docs/init/swagger-init.js').expect(200);
+    for (const name of [
+      'package.json',
+      'index.html',
+      'oauth2-redirect.html',
+      'swagger-ui.css.map',
+    ]) {
+      await request(app).get(`/docs/assets/${name}`).expect(404);
+    }
+  });
+
   it('keeps the 4xx of other body-parser errors, with a generic message', async () => {
     const response = await request(app)
       .post('/api/v1/tickets')

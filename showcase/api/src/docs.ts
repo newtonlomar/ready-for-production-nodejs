@@ -24,13 +24,23 @@ const page = `<!doctype html>
 </html>
 `;
 
+/** The only swagger-ui-dist files the page above loads. Everything else in the package stays unreachable. */
+const SWAGGER_ASSETS = ['swagger-ui.css', 'swagger-ui-bundle.js'] as const;
+
 export function createDocsRouter(): Router {
   const router = express.Router();
   const document = buildOpenApiDocument();
 
   router.get('/openapi.json', (_request, response) => response.status(200).json(document));
   router.get('/docs', (_request, response) => response.status(200).type('html').send(page));
-  router.use('/docs/assets', express.static(swaggerUi.getAbsoluteFSPath(), { index: false }));
+  const assetsDirectory = swaggerUi.getAbsoluteFSPath();
+  for (const name of SWAGGER_ASSETS) {
+    router.get(`/docs/assets/${name}`, (_request, response, next) =>
+      response.sendFile(name, { root: assetsDirectory }, (error) => {
+        if (error) next(error);
+      })
+    );
+  }
   router.use('/docs/init', express.static(publicDirectory, { index: false }));
   return router;
 }
