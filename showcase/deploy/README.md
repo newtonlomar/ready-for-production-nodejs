@@ -31,6 +31,11 @@ flowchart LR
   end
 ```
 
+K3s install settings (`/etc/rancher/k3s/config.yaml`, pinned release, see `../LLMs/DEPLOY.md`): `write-kubeconfig-mode: "0600"`,
+`secrets-encryption: true`, `disable: [traefik, servicelb]`, `kube-proxy-arg: ["nodeport-addresses=127.0.0.0/8"]`. With ufw
+active (routed policy DROP) allow pod traffic first: `sudo ufw allow in on cni0 from 10.42.0.0/16 comment 'k3s pods'`.
+Do not `kubectl wait --for=condition=Ready pod --all` in `kube-system`: it hangs on the `Completed` `helm-install-*` pod.
+
 Apply (K3s installed with `--disable traefik`):
 
 ```bash
@@ -47,6 +52,21 @@ Images are referenced as `rfp-park-{web,api,worker}` in the manifests and rewrit
 Requests total about 570m CPU and 830 MiB; limits are set on every container.
 
 Host proxy: `caddy/ready-for-production.caddy` (preferred) or `nginx/ready-for-production.conf` (certbot notes inside).
+The Caddy file is written for a host Caddy behind Cloudflare (Origin Certificate, SSL mode Full (strict), `CF-Connecting-IP` as
+client IP; safe only while the firewall admits :443 from Cloudflare alone). Without Cloudflare, drop the `tls` line and use
+`{remote_host}`. The host Caddy may be a Docker container with `network_mode: host`: drop the file into its `import` folder and
+validate/reload inside the container. Images are multi-arch (amd64 + arm64), so Oracle Ampere VMs work.
+
+To roll out a new tag: `git checkout -- showcase/deploy/k8s/kustomization.yaml && git pull --ff-only`, re-pin the tags, `apply -k`,
+then `rollout status` for api/web/worker (old pods leave only after the new ones are Ready).
+
+### Disk report
+
+`scripts/vm-disk.sh` is a read-only, colored report (filesystems, `docker system df`, unused images, container log sizes,
+K3s, journald, biggest folders, cleanup suggestions; it never deletes). Install pinned by commit SHA and review it first:
+`sudo install -m 755 vm-disk.sh /usr/local/bin/vm-disk`, then `sudo watch -c -n 300 vm-disk`. Old images pile up over deploys:
+`docker image prune -a` removes only images no container uses, `k3s crictl rmi --prune` does the same for K3s, and Docker's
+`json-file` logs have no size cap unless `max-size`/`max-file` are set in `daemon.json`.
 
 ### NodePort exposure
 
@@ -77,7 +97,10 @@ is host Caddy -> web Caddy -> api; confirm on the VM that the real address ends 
   redis:6379. Egress is not restricted yet. (K3s enforces NetworkPolicy via its embedded controller.)
 - Secrets are created imperatively and never committed; `k8s/**/secret.yaml` is git-ignored.
   Redis receives its password as a container arg (visible only inside the pod).
-- Web: strict CSP, nosniff, COOP, minimal Permissions-Policy, `admin off`, unprivileged port 8080.
+- Web: strict CSP, nosniff, COOP, minimal Permissions-Policy, `admin off`, unprivileged port 8080. Its Caddy trusts
+  private-range proxy hops (`trusted_proxies static private_ranges`) so the real client IP reaches the API rate limits;
+  therefore :8080 and the NodePort must never be public.
+- K3s Secrets are encrypted at rest (`secrets-encryption: true`).
 
 ## Security exceptions (Trivy)
 
