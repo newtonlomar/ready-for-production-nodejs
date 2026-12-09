@@ -59,6 +59,10 @@ export interface Progress {
   isZoneUnlocked(zone: ZoneId): boolean;
   /** First unfinished stop of the zone before `zone`, or null when nothing blocks it. */
   blockingStop(zone: ZoneId): StationId | null;
+  /** Required (not stubbed) stops of `zone` still to do, in park order. */
+  pendingIn(zone: ZoneId): StationId[];
+  /** Required (not stubbed) stops of `zone` that are still to do, in park order. */
+  pendingIn(zone: ZoneId): StationId[];
   onChange(listener: () => void): () => void;
 }
 
@@ -84,12 +88,15 @@ export function createProgress(world: WorldApi): Progress {
     return { done: stops.filter((station) => done.has(station.id)).length, total: stops.length };
   };
 
+  const pendingIn = (zone: ZoneId): StationId[] =>
+    STATIONS.filter((s) => s.zone === zone && !STUBBED.has(s.id) && !done.has(s.id)).map(
+      (s) => s.id
+    );
+
   const blockingStop = (zone: ZoneId): StationId | null => {
     const previous = ZONES[ZONES.indexOf(zone) - 1];
     if (previous === undefined) return null;
-    return (
-      STATIONS.find((s) => s.zone === previous && !STUBBED.has(s.id) && !done.has(s.id))?.id ?? null
-    );
+    return pendingIn(previous)[0] ?? null;
   };
 
   // Restore barriers opened in a previous visit.
@@ -102,6 +109,7 @@ export function createProgress(world: WorldApi): Progress {
     isDone: (id) => done.has(id),
     isZoneUnlocked: (zone) => blockingStop(zone) === null,
     blockingStop,
+    pendingIn,
     complete(id) {
       if (done.has(id)) return;
       done.add(id);

@@ -202,6 +202,13 @@ export const ptBR: Messages = {
       ],
     },
   },
+  guide: {
+    title: 'Falta terminar: {stations}',
+    hint: 'A cancela abre quando essas paradas estiverem concluídas. Elas ficam para trás na estrada.',
+    show: 'Mostrar',
+    dismiss: 'Entendi',
+    open: 'Abrir {station}',
+  },
   soon: {
     'roller-coaster':
       'Jobs em segundo plano: uma tarefa lenta entra na fila para a requisição responder rápido, e um worker termina depois.',

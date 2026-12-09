@@ -1,10 +1,11 @@
 import type { StationId, WorldApi } from '../contracts.js';
 import { createApiClient } from './api.js';
 import { createFooter } from './footer.js';
+import { createGuide } from './guide.js';
 import { createHud, type Hud } from './hud.js';
 import { createI18n } from './i18n.js';
 import { createPanel } from './panel.js';
-import { createProgress } from './progress.js';
+import { STATIONS, STUBBED, createProgress, zoneOf } from './progress.js';
 import { createPrompt } from './prompt.js';
 import { readStorage, writeStorage } from './storage.js';
 import { createTextMode } from './text-mode.js';
@@ -68,10 +69,15 @@ export function createUI(world: WorldApi, root: HTMLElement): void {
   hudRef = hud;
   const prompt = createPrompt(i18n, progress, (id) => openStation(id));
   const footer = createFooter(i18n);
+  const guide = createGuide({
+    i18n,
+    goTo: (id) => goToStation(id),
+    hintZone: (zone) => hud.hintZone(zone),
+  });
 
   const layer = document.createElement('div');
   layer.className = 'rfp-ui';
-  layer.append(hud.el, textMode.el, prompt.el, prompt.chip, panel.el, footer, welcome.el);
+  layer.append(hud.el, textMode.el, prompt.el, prompt.chip, guide.el, panel.el, footer, welcome.el);
   root.append(layer);
 
   /** The car only drives when nothing is covering the scene. */
@@ -98,9 +104,39 @@ export function createUI(world: WorldApi, root: HTMLElement): void {
   }
 
   panel.onToggle(syncInput);
+  panel.onToggle(() => guide.hide());
+  progress.onChange(() => guide.hide());
   hud.onMenu(syncInput);
   welcome.onToggle(syncInput);
-  world.on('nearStation', (id) => prompt.setNear(id));
+  // The world has no "hit the barrier" event, so the guide infers it: the car is parked at the last
+  // stop of a zone whose stops are not all done, and it has stopped moving for a moment.
+  let lastNear: StationId | null = null;
+  let stillTimer: ReturnType<typeof setTimeout> | undefined;
+  const REST_MS = 1400;
+  const maybeGuide = (): void => {
+    if (lastNear === null || panel.isOpen() || welcome.isOpen() || isTextMode()) return;
+    const zone = zoneOf(lastNear);
+    const pending = progress.pendingIn(zone);
+    const lastStop = STATIONS.filter((st) => st.zone === zone && !STUBBED.has(st.id)).at(-1)?.id;
+    if (lastNear !== lastStop || pending.every((id) => id === lastNear)) return;
+    guide.show(zone, pending);
+  };
+  world.on('speed', (mps) => {
+    if (mps > 1) {
+      clearTimeout(stillTimer);
+      stillTimer = undefined;
+      if (guide.isShown()) guide.hide();
+    } else if (mps < 0.2 && stillTimer === undefined) {
+      stillTimer = setTimeout(() => {
+        stillTimer = undefined;
+        maybeGuide();
+      }, REST_MS);
+    }
+  });
+  world.on('nearStation', (id) => {
+    prompt.setNear(id);
+    if (id !== null) lastNear = id;
+  });
   i18n.onChange(() => {
     panel.refresh();
     if (isTextMode()) textMode.render();

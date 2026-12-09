@@ -1,4 +1,4 @@
-import type { WorldApi } from '../contracts.js';
+import type { WorldApi, ZoneId } from '../contracts.js';
 import { format, h, icon, keepFocus } from './dom.js';
 import type { I18n } from './i18n.js';
 import { STATIONS, ZONES, type Progress } from './progress.js';
@@ -38,6 +38,8 @@ export interface Hud {
   isMenuOpen(): boolean;
   closeMenu(): void;
   onMenu(listener: (open: boolean) => void): void;
+  /** Softly glows the progress dot of a zone ("show me" on the barrier guide). Null clears it. */
+  hintZone(zone: ZoneId | null): void;
 }
 
 export function createHud(deps: HudDeps): Hud {
@@ -46,6 +48,7 @@ export function createHud(deps: HudDeps): Hud {
   const colorListeners = new Set<(hex: string) => void>();
   const menuListeners: ((open: boolean) => void)[] = [];
   let menuOpen = false;
+  let hintZone: ZoneId | null = null;
   let color = readStorage(COLOR_KEY) ?? CAR_COLORS[0].hex;
   if (!/^#[0-9a-f]{6}$/.test(color)) color = CAR_COLORS[0].hex;
 
@@ -69,7 +72,12 @@ export function createHud(deps: HudDeps): Hud {
         const label = format(t('hud.zoneTitle'), { zone: t(`zones.${zone}`), done, total });
         return h(
           'li',
-          { class: 'zone-dot', 'data-state': state, title: label },
+          {
+            class: 'zone-dot',
+            'data-state': state,
+            'data-hint': String(hintZone === zone),
+            title: label,
+          },
           h('span', { class: 'sr-only' }, label)
         );
       })
@@ -235,6 +243,10 @@ export function createHud(deps: HudDeps): Hud {
     onColor(listener) {
       colorListeners.add(listener);
       return () => colorListeners.delete(listener);
+    },
+    hintZone(zone) {
+      hintZone = zone;
+      keepFocus(build);
     },
     isMenuOpen: () => menuOpen,
     closeMenu: () => setMenu(false),

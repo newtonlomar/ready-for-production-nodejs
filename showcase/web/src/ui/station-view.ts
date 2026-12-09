@@ -127,6 +127,7 @@ function buildStation(
 
   if (blocker !== null) {
     const previous = ZONES[ZONES.indexOf(zone) - 1] ?? 'entrance';
+    const pending = progress.pendingIn(previous);
     const names = { zone: t(`zones.${previous}`), station: t(`stationNames.${blocker}`) };
     el.append(
       h(
@@ -135,6 +136,15 @@ function buildStation(
         icon('lock', 28),
         h('p', { class: 'soon-title' }, format(t('panel.lockedTitle'), names)),
         h('p', {}, format(t('panel.lockedText'), names)),
+        pending.length > 1
+          ? h(
+              'p',
+              { class: 'soon-learn' },
+              format(t('guide.title'), {
+                stations: pending.map((s) => t(`stationNames.${s}`)).join(', '),
+              })
+            )
+          : null,
         h(
           'button',
           { class: 'btn btn-primary', type: 'button', onclick: () => deps.goTo(blocker) },

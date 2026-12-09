@@ -219,6 +219,13 @@ export const en = {
     | 'wristband',
     StationText
   >,
+  guide: {
+    title: 'Still to finish: {stations}',
+    hint: 'The barrier opens when these stops are done. They are back along the road.',
+    show: 'Show me',
+    dismiss: 'Got it',
+    open: 'Open {station}',
+  },
   soon: {
     'roller-coaster':
       'Background jobs: a slow task rides the queue so the request answers fast, and a worker finishes it later.',
