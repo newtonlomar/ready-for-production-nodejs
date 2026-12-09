@@ -25,6 +25,24 @@ describe('REST API', () => {
     await request(app).post('/api/v1/todos').send({ title: '' }).expect(400);
   });
 
+  it('rejects malformed JSON with 400 and does not echo the body', async () => {
+    const response = await request(app)
+      .post('/api/v1/todos')
+      .set('Content-Type', 'application/json')
+      .send('{"title": "secret-value"')
+      .expect(400);
+    expect(response.body.error.code).toBe('INVALID_JSON');
+    expect(JSON.stringify(response.body)).not.toContain('secret-value');
+  });
+
+  it('rejects an oversized body with 413', async () => {
+    const response = await request(app)
+      .post('/api/v1/todos')
+      .send({ title: 'x'.repeat(200_000) })
+      .expect(413);
+    expect(response.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
   it('does not grant credentialed CORS access to unknown origins', async () => {
     const response = await request(app)
       .get('/health')
