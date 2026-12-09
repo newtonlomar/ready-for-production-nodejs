@@ -205,6 +205,14 @@ describe('visitor identity', () => {
   it('refuses a short COOKIE_SECRET and requires one in production', () => {
     expect(() => loadConfig({ COOKIE_SECRET: 'short' })).toThrow();
     expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/COOKIE_SECRET/);
+    for (const placeholder of [
+      'development-only-cookie-secret-change-me',
+      'REPLACE-ME'.padEnd(32, '!'),
+    ]) {
+      expect(() => loadConfig({ NODE_ENV: 'production', COOKIE_SECRET: placeholder })).toThrow(
+        /placeholder/
+      );
+    }
     expect(
       loadConfig({ NODE_ENV: 'production', COOKIE_SECRET: 'x'.repeat(32) }).cookieSecret
     ).toHaveLength(32);

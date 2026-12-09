@@ -37,6 +37,11 @@ export function loadConfig(environment: NodeJS.ProcessEnv = process.env): Config
   if (parsed.NODE_ENV === 'production' && COOKIE_SECRET === undefined) {
     throw new Error('COOKIE_SECRET is required in production');
   }
+  if (parsed.NODE_ENV === 'production' && /change-me|replace-me/i.test(COOKIE_SECRET ?? '')) {
+    throw new Error(
+      'COOKIE_SECRET is still a placeholder (change-me / replace-me): set a real secret'
+    );
+  }
   const corsOrigins = new Set(
     parsed.CORS_ORIGINS.split(',')
       .map((origin) => origin.trim())
