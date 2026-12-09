@@ -1,24 +1,33 @@
 # Host Caddy site block for the park. Drop it as its own file in the folder the host Caddyfile
 # imports (e.g. `import /sites/*.caddy`), validate, then reload the host Caddy.
+# Replace park.example.com with your own hostname.
 #
-# TLS: the domain is proxied by Cloudflare (SSL/TLS mode "Full (strict)") and the host Caddy has
-# `auto_https off`, so it serves a Cloudflare Origin Certificate made for this hostname only.
-# Without Cloudflare, delete the `tls` line and the `:443`, and Caddy gets a public certificate itself.
+# Default (active below): Caddy obtains and renews a public certificate itself (needs a DNS A record
+# to this host and 80/443 reachable) and the client IP comes from the TCP peer.
 #
-# Client IP: the firewall lets only Cloudflare's IP ranges reach :443, so CF-Connecting-IP is the
-# real visitor address. Without Cloudflare use `header_up X-Forwarded-For {remote_host}` instead.
-ready-for-production.newtonlomar.com.br:443 {
-	tls /sites/certs/ready-for-production.pem /sites/certs/ready-for-production.key
+# Variant with a CDN/proxy such as Cloudflare in front (SSL/TLS mode "Full (strict)", host Caddy with
+# `auto_https off`): replace the site address and `tls` lines with the commented ones, and use the
+# CF-Connecting-IP form of `header_up`. That header is the real visitor address ONLY IF the firewall
+# admits :443 solely from the CDN's IP ranges; otherwise anyone can forge it.
+#
+#   park.example.com:443 {
+#   	tls /path/to/origin-cert.pem /path/to/origin-cert.key
+#   	...
+#   	reverse_proxy 127.0.0.1:30080 {
+#   		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+#   	}
+#   }
+park.example.com {
 	encode zstd gzip
 
 	header {
-		Strict-Transport-Security "max-age=31536000"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		-Server
 	}
 
 	# K3s NodePort of the `web` Service, bound to loopback only (kube-proxy nodeport-addresses).
 	# The web pod's Caddy sets the security headers and routes /api, /docs, /health to the API.
 	reverse_proxy 127.0.0.1:30080 {
-		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		header_up X-Forwarded-For {remote_host}
 	}
 }
