@@ -10,6 +10,9 @@ export interface RedisMulti {
   exec(): Promise<unknown[]>;
 }
 
+/** Lua: delete KEYS[1] only if it still holds ARGV[1] (a lock is released only by its owner). Returns 1 or 0. */
+export const COMPARE_AND_DELETE_SCRIPT = `if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end`;
+
 export interface RedisLike {
   get(key: string): Promise<string | null>;
   /** Resolves `'OK'`, or `null` when `NX` found the key already set. */
@@ -24,6 +27,8 @@ export interface RedisLike {
   /** Remaining milliseconds; -2 = no such key, -1 = no TTL. */
   pTTL(key: string): Promise<number>;
   ping(): Promise<string>;
+  /** Releases a lock: deletes `key` only when it still holds `token`. Resolves whether it deleted. */
+  deleteIfEquals(key: string, token: string): Promise<boolean>;
   /** MULTI/EXEC: queued commands run atomically. */
   multi(): RedisMulti;
 }
@@ -118,6 +123,8 @@ export function createRedis(url: string, logger: Logger): ManagedRedis {
     del: (key) => client.del(key),
     pTTL: (key) => client.pTTL(key),
     ping: () => client.ping(),
+    deleteIfEquals: async (key, token) =>
+      (await client.eval(COMPARE_AND_DELETE_SCRIPT, { keys: [key], arguments: [token] })) === 1,
     multi() {
       const chain = client.multi();
       const wrapper: RedisMulti = {

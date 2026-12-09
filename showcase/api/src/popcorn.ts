@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type PopcornEntry, type PopcornResponse, popcornEntrySchema } from '@rfp-park/shared';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -107,7 +108,9 @@ export function createPopcorn(deps: { getPool: () => pg.Pool; redis: RedisLike |
     if (!first.ok) return bypass(started);
     if (first.value) return body(started, 'HIT', first.value.stored, first.value.ttl);
 
-    const lock = await attempt(() => redis.set(LOCK_KEY, '1', { NX: true, PX: LOCK_MS }));
+    // Random token: only the owner may release the lock, a slow leader can not delete the next leader's.
+    const lockToken = randomUUID();
+    const lock = await attempt(() => redis.set(LOCK_KEY, lockToken, { NX: true, PX: LOCK_MS }));
     if (!lock.ok) return bypass(started);
 
     if (lock.value === 'OK') {
@@ -126,7 +129,7 @@ export function createPopcorn(deps: { getPool: () => pg.Pool; redis: RedisLike |
         );
         return body(started, 'MISS', stored, POPCORN_TTL_SECONDS);
       } finally {
-        await attempt(() => redis.del(LOCK_KEY));
+        await attempt(() => redis.deleteIfEquals(LOCK_KEY, lockToken));
       }
     }
 

@@ -71,6 +71,13 @@ export class FakeRedis implements RedisLike {
     return entry.expiresAt === null ? -1 : entry.expiresAt - this.now;
   }
 
+  async deleteIfEquals(key: string, token: string): Promise<boolean> {
+    this.guard('EVAL');
+    if (this.live(key)?.value !== token) return false;
+    this.store.delete(key);
+    return true;
+  }
+
   async ping(): Promise<string> {
     this.guard('PING');
     return 'PONG';

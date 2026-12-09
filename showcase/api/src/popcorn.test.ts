@@ -85,6 +85,7 @@ describe('popcorn stand cache-aside', () => {
 
     const saved = await request(app)
       .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', cookie)
       .send({ nickname: 'Zoe', carColor: '#ff0000' })
       .expect(200);
@@ -95,12 +96,14 @@ describe('popcorn stand cache-aside', () => {
 
     const again = await request(app)
       .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', cookie)
       .send({ nickname: 'Zoe', carColor: '#ff0000' })
       .expect(200);
     expect(again.body.popcornBatchDiscarded).toBe(true); // the second batch existed too
     const none = await request(app)
       .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', cookie)
       .send({ nickname: 'Zoe', carColor: '#ff0000' })
       .expect(200);
@@ -144,6 +147,17 @@ describe('popcorn stand cache-aside', () => {
     expect(await redis.get(cacheLockKey)).toBeNull(); // the lock was released
   });
 
+  it('a slow leader does not delete the lock of the leader that replaced it', async () => {
+    const redis = new FakeRedis();
+    const { pool } = countingPool(150);
+    const pending = leaderboard(createApp(config, { pool, redis })).then((response) => response);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    await redis.del(cacheLockKey); // our lock "expired"...
+    await redis.set(cacheLockKey, 'next-leader', { NX: true, PX: 60_000 }); // ...and another leader took over
+    await pending;
+    expect(await redis.get(cacheLockKey)).toBe('next-leader');
+  });
+
   it('BYPASS: answers from PostgreSQL when Redis is down, sharing one in-flight query', async () => {
     const redis = new FakeRedis();
     redis.down = true;
@@ -168,6 +182,7 @@ describe('popcorn stand cache-aside', () => {
     const { pool } = countingPool();
     const saved = await request(createApp(config, { pool, redis }))
       .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', cookie)
       .send({ nickname: 'Zoe', carColor: '#ff0000' })
       .expect(200);
