@@ -96,8 +96,16 @@ is host Caddy -> web Caddy -> api; confirm on the VM that the real address ends 
 
 - Every pod: `runAsNonRoot`, read-only root FS, no privilege escalation, `drop: ALL`, `RuntimeDefault` seccomp, no
   ServiceAccount token. The namespace enforces the `restricted` Pod Security Standard.
-- NetworkPolicies: default-deny ingress; allow anywhere -> web:8080, web -> api:3000, api/worker -> postgres:5432 and
-  redis:6379. Egress is not restricted yet. (K3s enforces NetworkPolicy via its embedded controller.)
+- NetworkPolicies: default-deny ingress and egress. Ingress: anywhere -> web:8080, web -> api:3000, api/worker/migrate
+  -> postgres:5432, api/worker -> redis:6379. Egress: DNS to `kube-system` pods labelled `k8s-app: kube-dns`, plus the
+  same hops. No pod reaches the internet, the node or a metadata endpoint. (K3s enforces NetworkPolicy via its
+  embedded controller.)
+  - Before applying, check the DNS label (it must list the CoreDNS pod; if it does not, adjust `allow-dns-egress`
+    first): `kubectl -n kube-system get pods -l k8s-app=kube-dns`.
+  - After applying, open the site and play one stop that hits the database (lockers) and one that hits Redis
+    (coaster). `kubectl -n rfp-park logs deploy/api` must show no `EAI_AGAIN`/`ENOTFOUND`/timeout errors.
+  - Rollback if the park cannot reach its database or Redis:
+    `kubectl -n rfp-park delete networkpolicy default-deny-egress`.
 - Secrets are created imperatively and never committed; `k8s/**/secret.yaml` is git-ignored.
   Redis receives its password as a container arg (visible only inside the pod).
 - Web: strict CSP, nosniff, COOP, minimal Permissions-Policy, `admin off`, unprivileged port 8080. Its Caddy trusts

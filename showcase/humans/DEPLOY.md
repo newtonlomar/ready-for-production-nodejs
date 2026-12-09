@@ -38,6 +38,7 @@ Legenda: 🟢 seguro, 🟡 altera a VM mas reversível, 🟠 atenção, 🔴 des
 
 ## Dicas e armadilhas comuns
 
+- **Saída (egress) bloqueada por padrão**: os pods só falam com o DNS e entre si (web → API, API/worker → Postgres e Redis). Antes do `apply`, confira o rótulo do DNS: `kubectl -n kube-system get pods -l k8s-app=kube-dns` tem que listar o CoreDNS. Depois do `apply`, abra o site e teste os lockers (banco) e a montanha-russa (Redis). Se quebrar: `kubectl -n rfp-park delete networkpolicy default-deny-egress`.
 - **`sudo docker`**: se você não está no grupo `docker`, use `sudo docker ...` no Passo 0.
 - **Caddy em container** com `network_mode: host`: não há binário/serviço `caddy` no host, mas o `ss -tlnp` mostra `caddy` na 443 sem `docker-proxy`. Aí `127.0.0.1:30080` funciona; coloque o arquivo do parque na pasta do `import` e valide/recarregue **dentro do container**:
   `sudo docker exec <caddy> caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo docker exec <caddy> caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`
