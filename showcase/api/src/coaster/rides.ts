@@ -18,11 +18,13 @@ import { sendError } from '../http.js';
 import { cacheKey, hashSegment } from '../redis/cache-key.js';
 import type { RedisLike, RedisStreams } from '../redis/client.js';
 import { consume } from '../redis/rate-limit.js';
-import { openSse } from '../sse.js';
+import { OpenCounter, openSse } from '../sse.js';
 
 const IDEMPOTENCY_TTL_SECONDS = 10 * 60;
 export const RIDES_PER_MINUTE = 5;
 export const MAX_STREAMS_PER_VISITOR = 3;
+/** Per client IP: the visitor cookie is free to rotate. Generous for shared NAT. */
+export const MAX_STREAMS_PER_IP = 10;
 
 /** Key remembering which ride an Idempotency-Key produced, per visitor so one visitor can not probe another's keys. */
 export function idempotencyRedisKey(visitorHash: string, key: string): string {
@@ -56,7 +58,8 @@ const rideParams = z.object({ rideId: z.uuid() });
 export function createCoasterRouter(deps: CoasterDependencies): Router {
   const router = Router();
   /** Open SSE streams in THIS process: per visitor, and per visitor+ride. (A per-replica cap, documented.) */
-  const openByVisitor = new Map<string, number>();
+  const openByVisitor = new OpenCounter();
+  const openByIp = new OpenCounter();
   const openRides = new Set<string>();
 
   const unavailable = (response: Parameters<typeof sendError>[0]): void =>
@@ -179,9 +182,11 @@ export function createCoasterRouter(deps: CoasterDependencies): Router {
     }
 
     const streamKey = `${visitorHash}:${rideId}`;
+    const ip = request.ip ?? 'unknown';
     if (
       openRides.has(streamKey) ||
-      (openByVisitor.get(visitorHash) ?? 0) >= MAX_STREAMS_PER_VISITOR
+      openByVisitor.count(visitorHash) >= MAX_STREAMS_PER_VISITOR ||
+      openByIp.count(ip) >= MAX_STREAMS_PER_IP
     ) {
       return sendError(response, 429, {
         code: 'TOO_MANY_STREAMS',
@@ -189,7 +194,8 @@ export function createCoasterRouter(deps: CoasterDependencies): Router {
       });
     }
     openRides.add(streamKey);
-    openByVisitor.set(visitorHash, (openByVisitor.get(visitorHash) ?? 0) + 1);
+    openByVisitor.increment(visitorHash);
+    openByIp.increment(ip);
 
     let lastSeq = 0;
     let subscribed = false;
@@ -205,9 +211,8 @@ export function createCoasterRouter(deps: CoasterDependencies): Router {
     };
     const sse = openSse(request, response, () => {
       openRides.delete(streamKey);
-      const count = (openByVisitor.get(visitorHash) ?? 1) - 1;
-      if (count <= 0) openByVisitor.delete(visitorHash);
-      else openByVisitor.set(visitorHash, count);
+      openByVisitor.decrement(visitorHash);
+      openByIp.decrement(ip);
       if (subscribed)
         void streams.unsubscribe(rideChannel(rideId), listener).catch(() => undefined);
     });

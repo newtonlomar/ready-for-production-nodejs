@@ -9,11 +9,13 @@ import { Router } from 'express';
 import { sendError } from './http.js';
 import { cacheKey } from './redis/cache-key.js';
 import type { RedisStreams } from './redis/client.js';
-import { openSse } from './sse.js';
+import { OpenCounter, openSse } from './sse.js';
 
 export const ONLINE_KEY = cacheKey('park', 'online', 'streams');
 /** Global cap of open park streams per replica: each one is a socket and a timer. */
 export const MAX_PARK_STREAMS = 500;
+/** Per client IP (request.ip honours trust proxy): the visitor cookie is free to rotate, the IP is not. Generous for shared NAT. */
+export const MAX_PARK_STREAMS_PER_IP = 20;
 export const VISITORS_TICK_MS = 5_000;
 /** A connection that missed three ticks is gone (crashed replica): its score is too old and it is pruned. */
 const STALE_AFTER_MS = 3 * VISITORS_TICK_MS;
@@ -44,6 +46,7 @@ export function createParkRouter(deps: {
   const router = Router();
   const tickMs = deps.tickMs ?? VISITORS_TICK_MS;
   const byVisitor = new Map<string, { close(): void }>();
+  const byIp = new OpenCounter();
   let open = 0;
 
   router.get('/park/events', async (request, response) => {
@@ -57,6 +60,14 @@ export function createParkRouter(deps: {
     if (open >= MAX_PARK_STREAMS && !byVisitor.has(request.visitorId)) {
       response.set('Retry-After', '10');
       return sendError(response, 503, { code: 'TOO_MANY_STREAMS', message: 'The park is full' });
+    }
+    const ip = request.ip ?? 'unknown';
+    if (byIp.count(ip) >= MAX_PARK_STREAMS_PER_IP && !byVisitor.has(request.visitorId)) {
+      response.set('Retry-After', '10');
+      return sendError(response, 429, {
+        code: 'TOO_MANY_STREAMS',
+        message: 'Too many streams from your network',
+      });
     }
     byVisitor.get(request.visitorId)?.close(); // one stream per visitor: the new one replaces the old
 
@@ -81,12 +92,14 @@ export function createParkRouter(deps: {
       }
     };
     open += 1;
+    byIp.increment(ip);
     const handle = {
       close: (): void => sse.close(),
     };
     byVisitor.set(request.visitorId, handle);
     const sse = openSse(request, response, () => {
       open -= 1;
+      byIp.decrement(ip);
       if (byVisitor.get(request.visitorId) === handle) byVisitor.delete(request.visitorId);
       if (timer) clearInterval(timer);
       void streams.zRem(ONLINE_KEY, connectionId).catch(() => undefined);

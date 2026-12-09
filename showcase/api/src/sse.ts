@@ -12,6 +12,24 @@ export const sseHeartbeat = ': heartbeat\n\n';
 /** Reconnect delay suggested to the browser. */
 export const SSE_RETRY_MS = 3_000;
 export const SSE_HEARTBEAT_MS = 15_000;
+/** A stream older than this is closed by the server; EventSource reconnects by itself. Bounds leaked or abusive sockets. */
+export const SSE_MAX_LIFETIME_MS = 15 * 60_000;
+
+/** Per-key open-connection counter for caps (per visitor, per IP). Never goes below zero, deletes empty keys. */
+export class OpenCounter {
+  private readonly counts = new Map<string, number>();
+  count(key: string): number {
+    return this.counts.get(key) ?? 0;
+  }
+  increment(key: string): void {
+    this.counts.set(key, this.count(key) + 1);
+  }
+  decrement(key: string): void {
+    const next = this.count(key) - 1;
+    if (next <= 0) this.counts.delete(key);
+    else this.counts.set(key, next);
+  }
+}
 
 export interface SseStream {
   send(event: string, data: unknown, id?: string | number): void;
@@ -29,7 +47,8 @@ export function openSse(
   request: Request,
   response: Response,
   onClose: () => void,
-  heartbeatMs: number = SSE_HEARTBEAT_MS
+  heartbeatMs: number = SSE_HEARTBEAT_MS,
+  maxLifetimeMs: number = SSE_MAX_LIFETIME_MS
 ): SseStream {
   response.status(200).set({
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -43,10 +62,13 @@ export function openSse(
   const heartbeat = setInterval(() => {
     if (!closed) response.write(sseHeartbeat);
   }, heartbeatMs);
+  const lifetime = setTimeout(() => close(), maxLifetimeMs);
+  lifetime.unref();
   const close = (): void => {
     if (closed) return;
     closed = true;
     clearInterval(heartbeat);
+    clearTimeout(lifetime);
     onClose();
     if (!response.writableEnded) response.end();
   };

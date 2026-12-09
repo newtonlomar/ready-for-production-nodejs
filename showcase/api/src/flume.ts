@@ -3,6 +3,7 @@ import { pipeline } from 'node:stream/promises';
 import { type FlumeLine, flumeQuerySchema } from '@rfp-park/shared';
 import { Router } from 'express';
 import { sendError } from './http.js';
+import { OpenCounter } from './sse.js';
 
 /** Shared between the sink (which measures) and the transform (which reports). */
 export interface FlumeMeter {
@@ -124,20 +125,29 @@ export async function runFlume(
 }
 
 export const MAX_FLUMES_PER_VISITOR = 1;
+/** Per client IP: the visitor cookie is free to rotate. Generous for shared NAT. */
+export const MAX_FLUMES_PER_IP = 2;
 
 export function createFlumeRouter(): Router {
   const router = Router();
-  const active = new Set<string>();
+  const byVisitor = new OpenCounter();
+  const byIp = new OpenCounter();
 
   router.get('/flume', async (request, response) => {
     const query = flumeQuerySchema.parse(request.query);
-    if (active.has(request.visitorId)) {
+    const ip = request.ip ?? 'unknown';
+    if (
+      byVisitor.count(request.visitorId) >= MAX_FLUMES_PER_VISITOR ||
+      byIp.count(ip) >= MAX_FLUMES_PER_IP
+    ) {
       return sendError(response, 429, {
         code: 'FLUME_BUSY',
-        message: 'You already have a flume running: finish or close it first',
+        message:
+          'You already have a flume running (or too many from your network): finish or close one first',
       });
     }
-    active.add(request.visitorId);
+    byVisitor.increment(request.visitorId);
+    byIp.increment(ip);
     response.status(200).set({
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -150,7 +160,8 @@ export function createFlumeRouter(): Router {
       // Client disconnected mid-stream: pipeline already tore everything down. Nothing to send.
       response.destroy();
     } finally {
-      active.delete(request.visitorId);
+      byVisitor.decrement(request.visitorId);
+      byIp.decrement(ip);
     }
   });
 
