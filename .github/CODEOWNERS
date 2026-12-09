@@ -1,0 +1,11 @@
+# Default owner.
+* @newtonlomar
+
+# Security-sensitive paths: changes here affect CI permissions, the supply
+# chain, the deployed stack or the vulnerability policy. Keep explicit owners.
+/.github/ @newtonlomar
+/showcase/deploy/ @newtonlomar
+**/Dockerfile @newtonlomar
+/.trivyignore.yaml @newtonlomar
+/SECURITY.md @newtonlomar
+/package-lock.json @newtonlomar
