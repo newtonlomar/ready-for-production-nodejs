@@ -1,5 +1,5 @@
 # Build from the repository root: docker build -f showcase/web/Dockerfile .
-FROM node:24.23.0-alpine AS build
+FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY showcase/shared/package.json showcase/shared/package.json
@@ -11,13 +11,13 @@ COPY showcase/web showcase/web
 RUN npm run build -w @rfp-park/web
 
 # Rebuild Caddy with a patched golang.org/x/net (CVE-2026-78661); upstream v2.11.9 ships v0.60.0.
-FROM golang:1.27.5-alpine AS caddy
+FROM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS caddy
 ENV CGO_ENABLED=0
 RUN go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.7
 RUN XCADDY_GO_BUILD_FLAGS='-trimpath -ldflags "-s -w"' \
     xcaddy build v2.11.9 --replace golang.org/x/net=golang.org/x/net@v0.62.0 --output /caddy
 
-FROM caddy:2.11.9-alpine
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 # Pull in fixed Alpine packages (openssl, busybox) that the upstream image has not rebuilt with yet.
 RUN apk upgrade --no-cache
 COPY --from=caddy /caddy /usr/bin/caddy
