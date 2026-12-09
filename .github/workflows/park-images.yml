@@ -71,11 +71,14 @@ jobs:
           output: trivy-${{ matrix.name }}-${{ matrix.arch }}.txt
       - name: Trivy summary
         if: always()
+        env:
+          NAME: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
         run: |
           {
-            echo "### Trivy: ${{ matrix.name }} (${{ matrix.arch }})"
+            echo "### Trivy: $NAME ($ARCH)"
             echo '```'
-            cat "trivy-${{ matrix.name }}-${{ matrix.arch }}.txt" 2>/dev/null || echo "no report"
+            cat "trivy-$NAME-$ARCH.txt" 2>/dev/null || echo "no report"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       # Trivy cannot catch a broken module graph (e.g. a missing workspace manifest), so prove the image starts.
