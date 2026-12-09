@@ -2752,3 +2752,29 @@ html[data-webgl='off'] .guide {
     bottom: calc(var(--footer-h) + 180px);
   }
 }
+
+/* ---------- Focus cue: a soft glow where the result just landed ---------- */
+
+.cue {
+  outline: 4px solid transparent;
+  animation: cue-glow 1.2s ease-out;
+}
+
+@keyframes cue-glow {
+  0% {
+    outline-color: rgb(255 138 122 / 0.7);
+    outline-offset: 2px;
+  }
+  100% {
+    outline-color: rgb(255 138 122 / 0);
+    outline-offset: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cue {
+    animation: none;
+    outline: 3px solid rgb(255 138 122 / 0.6);
+    outline-offset: 3px;
+  }
+}

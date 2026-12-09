@@ -4,6 +4,7 @@ import { format, h, icon } from './dom.js';
 import type { I18n } from './i18n.js';
 import type { StationText } from './locales/en.js';
 import { STUBBED, ZONES, zoneOf, type Progress } from './progress.js';
+import { watchCues } from './cue.js';
 import { createStationModule } from './stations/index.js';
 import type { Services } from './stations/types.js';
 
@@ -215,6 +216,7 @@ function buildStation(
     );
   }
 
+  let stopCues: (() => void) | undefined;
   if (module) {
     demo.append(h('p', { class: 'muted' }, t('panel.loading')));
     const host = h('div', { class: 'demo-body' });
@@ -226,6 +228,7 @@ function buildStation(
       complete: () => progress.complete(id),
       celebrate: (name: string) => world.playStationAnimation(id, name),
     };
+    stopCues = watchCues(host);
     // Render into a detached host so a slow demo never shows a half-built state.
     Promise.resolve()
       .then(() => module.render(host, context))
@@ -238,6 +241,7 @@ function buildStation(
     heading,
     dispose() {
       offProgress();
+      stopCues?.();
       module?.dispose?.();
     },
   };
