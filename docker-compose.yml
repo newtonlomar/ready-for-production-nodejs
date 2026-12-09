@@ -30,6 +30,14 @@ services:
       POSTGRES_DB: cookbook
       POSTGRES_USER: cookbook
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    # The image entrypoint starts as root and drops to postgres, so it needs CHOWN/SETUID/SETGID/DAC_OVERRIDE/FOWNER.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U cookbook -d cookbook']
       interval: 5s
@@ -41,7 +49,17 @@ services:
       - postgres-data:/var/lib/postgresql/data
 
   redis:
-    image: redis:7.4.2-alpine
+    image: redis:7.4.12-alpine
+    # Start as the image's redis user (999): started as root, the entrypoint's privilege drop fails under cap_drop: ALL.
+    user: '999:999'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    # --requirepass in argv is acceptable for local dev only: it is visible via `docker inspect` and `ps`.
     command:
       [
         'redis-server',
