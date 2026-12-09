@@ -28,7 +28,9 @@ body {
   inset: 0;
   pointer-events: none;
 }
-#ui > * {
+/* The UI layer (.rfp-ui) is full-screen and click-through; its own widgets opt back in. Letting it be `auto` here
+   (an id selector outranks the class) swallows every touch meant for the game canvas, so the stick never fires. */
+#ui > :not(.rfp-ui) {
   pointer-events: auto;
 }
 html[data-webgl='off'] #world {
