@@ -98,10 +98,9 @@ describe('locker write limiter', () => {
     expect(blocked.headers['retry-after']).toBe('60');
   });
 
-  it('fails closed (503) when Redis is missing', async () => {
+  it('fails open when Redis is missing: saving a locker does not depend on the cache', async () => {
     const { pool } = fakePool([row]);
-    const response = await put(createApp(config, { pool })).expect(503);
-    expect(apiErrorSchema.parse(response.body).error.code).toBe('RATE_LIMIT_UNAVAILABLE');
+    await put(createApp(config, { pool })).expect(200);
   });
 });
 

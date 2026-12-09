@@ -156,8 +156,8 @@ export function createApp(
     return response.status(ready ? 200 : 503).json(body);
   });
 
-  // Keyed by IP, not by visitor: visitor cookies are free to rotate. FAIL CLOSED like the turnstile: a write is
-  // expensive (row insert + cache invalidation), so without a counter the route is refused instead of unbounded.
+  // Keyed by IP, not by visitor: visitor cookies are free to rotate. FAIL OPEN: saving a locker must keep working
+  // when Redis is down (the popcorn lesson), and the abuse this stops (throwing the popcorn cache away) needs Redis.
   app.put(
     '/api/v1/lockers/me',
     rateLimit({
@@ -166,7 +166,7 @@ export function createApp(
       limit: LOCKER_WRITE_LIMIT,
       windowSeconds: LOCKER_WRITE_WINDOW_SECONDS,
       identify: (request) => request.ip ?? 'unknown',
-      failure: 'closed',
+      failure: 'open',
     }),
     async (request, response) => {
       const input = lockerRequestSchema.parse(request.body);
