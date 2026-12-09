@@ -29,6 +29,8 @@ import {
 const FIFTEEN_MINUTES = 15 * 60;
 export const LOGIN_PER_USER_LIMIT = 5;
 export const LOGIN_PER_IP_LIMIT = 20;
+/** Per account, from ANY IP: slows distributed guessing that stays under the per-IP budgets. */
+export const LOGIN_PER_ACCOUNT_LIMIT = 30;
 const REGISTER_PER_IP_LIMIT = 10;
 const UPGRADE_LIMIT = 5;
 
@@ -41,8 +43,13 @@ export interface AuthDependencies {
 
 /** Verified against when the username does not exist, so "no such user" costs the same time as "wrong password". */
 let dummyHash: Promise<string> | undefined;
-const getDummyHash = (): Promise<string> =>
-  (dummyHash ??= hashPassword('dummy password for timing parity'));
+const getDummyHash = (): Promise<string> => {
+  dummyHash ??= hashPassword('dummy password for timing parity').catch((error: unknown) => {
+    dummyHash = undefined; // do not cache a failure
+    throw error;
+  });
+  return dummyHash;
+};
 
 class AuthUnavailableError extends Error {}
 
@@ -104,6 +111,8 @@ const invalidCredentials = (response: Response): void =>
 export function createAuthRouter(deps: AuthDependencies): Router {
   const router = Router();
   const needSession = requireSession(deps.redis);
+  // Warm the dummy hash now: computed lazily it made the FIRST unknown-user login slower than the rest (a timing oracle).
+  void getDummyHash().catch(() => undefined);
 
   router.use((_request, response, next) => {
     response.set('Cache-Control', 'no-store');
@@ -149,12 +158,14 @@ export function createAuthRouter(deps: AuthDependencies): Router {
   router.post('/wristband/login', async (request, response) => {
     const input = loginRequestSchema.parse(request.body);
     const ip = request.ip ?? 'unknown';
-    // Two budgets: guessing one account from one IP (5) and spraying many accounts from one IP (20).
+    // Three budgets: one account from one IP (5), many accounts from one IP (20), one account from anywhere (30).
     if (
       await limited(deps, response, 'login-user', `${ip}|${input.username}`, LOGIN_PER_USER_LIMIT)
     )
       return;
     if (await limited(deps, response, 'login-ip', ip, LOGIN_PER_IP_LIMIT)) return;
+    if (await limited(deps, response, 'login-account', input.username, LOGIN_PER_ACCOUNT_LIMIT))
+      return;
 
     const row = await lookupForLogin(deps.getPool(), input.username);
     const { value: ok, ms } = await timed(async () =>

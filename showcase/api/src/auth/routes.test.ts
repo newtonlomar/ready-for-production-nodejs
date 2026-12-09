@@ -10,7 +10,7 @@ import request from 'supertest';
 import { createApp } from '../app.js';
 import { loadConfig } from '../config.js';
 import { FakeRedis } from '../testing/fake-redis.js';
-import { LOGIN_PER_USER_LIMIT } from './routes.js';
+import { LOGIN_PER_ACCOUNT_LIMIT, LOGIN_PER_USER_LIMIT } from './routes.js';
 import { SESSION_COOKIE, sessionKey } from './session.js';
 
 const config = loadConfig({ LOG_LEVEL: 'silent', NODE_ENV: 'test', COOKIE_SECRET: 's'.repeat(32) });
@@ -271,6 +271,27 @@ describe('wristband station', () => {
       .send({ username: 'other', password: 'wrong' })
       .expect(401);
   });
+
+  it('login is also limited per account across many IPs (distributed guessing)', async () => {
+    const proxied = loadConfig({
+      LOG_LEVEL: 'silent',
+      NODE_ENV: 'test',
+      COOKIE_SECRET: 's'.repeat(32),
+      TRUST_PROXY: 'true',
+    });
+    const app = createApp(proxied, { pool: fakeAccountsPool().pool, redis: new FakeRedis() });
+    const attempt = (ipIndex: number) =>
+      request(app)
+        .post('/api/v1/wristband/login')
+        .set('Origin', origin)
+        .set('X-Forwarded-For', `203.0.113.${ipIndex}`)
+        .send({ username: 'victim', password: 'wrong' });
+    for (let index = 0; index < LOGIN_PER_ACCOUNT_LIMIT; index += 1) {
+      await attempt(index + 1).expect(401); // every IP is still inside its own budgets
+    }
+    const blocked = await attempt(200).expect(429);
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+  }, 30_000);
 
   it('fails closed (503) when Redis is down, and never reports a server error detail', async () => {
     const { post, app, redis } = setup();
