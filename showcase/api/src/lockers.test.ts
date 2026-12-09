@@ -207,3 +207,19 @@ describe('without a database', () => {
     });
   });
 });
+
+describe('graceful shutdown', () => {
+  it('/ready answers 503 once the process is shutting down, even with healthy dependencies', async () => {
+    const { pool } = fakePool();
+    let shuttingDown = false;
+    const app = createApp(config, {
+      pool,
+      redis: new FakeRedis(),
+      isShuttingDown: () => shuttingDown,
+    });
+    await request(app).get('/ready').expect(200);
+    shuttingDown = true;
+    const response = await request(app).get('/ready').expect(503);
+    expect(readinessResponseSchema.parse(response.body).status).toBe('unavailable');
+  });
+});

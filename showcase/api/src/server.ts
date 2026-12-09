@@ -16,8 +16,10 @@ if (!managedRedis)
   console.warn(
     'REDIS_URL is not set: the cache is bypassed, rate limits are off and /ready reports unavailable'
   );
+let shuttingDown = false;
 const server = createServer(
   createApp(config, {
+    isShuttingDown: () => shuttingDown,
     pool,
     redis: managedRedis?.redis,
     streams: managedRedis?.streams,
@@ -30,6 +32,7 @@ server.listen(config.PORT, config.HOST, () => {
 
 function shutDown(signal: NodeJS.Signals): void {
   console.log(`${signal} received, closing server`);
+  shuttingDown = true; // /ready answers 503 from now on, so the Service stops sending new traffic
   server.close((error) => {
     void pool?.end();
     void managedRedis?.close();
@@ -39,6 +42,9 @@ function shutDown(signal: NodeJS.Signals): void {
     }
   });
   server.closeIdleConnections();
+  // Long-lived SSE streams never go idle: after a short grace for in-flight requests, cut what is left so
+  // server.close() can finish well before the hard exit below.
+  setTimeout(() => server.closeAllConnections(), 5_000).unref();
   // Force exit if keep-alive connections never drain.
   setTimeout(() => process.exit(process.exitCode ?? 0), 10_000).unref();
 }

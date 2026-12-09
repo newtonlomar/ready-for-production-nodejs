@@ -51,6 +51,8 @@ export interface AppDependencies {
   redis?: RedisLike | undefined;
   /** Streams, hashes and pub/sub (coaster, ferris wheel). Without it those stations answer 503. */
   streams?: RedisStreams | undefined;
+  /** True once the process got SIGTERM: /ready then answers 503 so the Service stops routing here. */
+  isShuttingDown?: (() => boolean) | undefined;
 }
 
 export function createApp(
@@ -145,7 +147,7 @@ export function createApp(
       pool ? checkDatabase(pool) : false,
       checkRedis(redis),
     ]);
-    const ready = databaseUp && redisUp;
+    const ready = databaseUp && redisUp && !dependencies.isShuttingDown?.();
     // Only which dependency is down is reported: never hosts, errors or versions.
     const body: ReadinessResponse = {
       status: ready ? 'ready' : 'unavailable',
