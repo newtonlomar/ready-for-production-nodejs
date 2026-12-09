@@ -5,15 +5,12 @@ Human pair: ../humans/DEPLOY.md — keep both in sync.
 Audience: an AI agent guiding the owner through the **first manual deploy** of the Ready for Production Park to one VM.
 The owner runs every command on the VM and pastes the output back. You review it, decide, and give the next step.
 
-Target: K3s single node (Traefik and servicelb disabled), host Caddy (systemd or Docker, with or without Cloudflare in front) terminating TLS for
-`ready-for-production.newtonlomar.com.br` and proxying to `127.0.0.1:30080` (the `web-nodeport` Service). Images from
+Target: K3s single node (Traefik and servicelb disabled), host Caddy (systemd or Docker, with or without a CDN such as Cloudflare in front) terminating TLS for
+your hostname (`park.example.com` below) and proxying to `127.0.0.1:30080` (the `web-nodeport` Service). Images from
 GHCR: `ghcr.io/newtonlomar/rfp-park-{api,worker,web}`, tagged `sha-<short>` and `latest` by
 `.github/workflows/park-images.yml` (multi-arch: linux/amd64 + linux/arm64). Manifests: `showcase/deploy/k8s/` (namespace `rfp-park`, Pod
 Security `restricted`, NetworkPolicies, Postgres StatefulSet 2Gi, Redis PVC 512Mi, api x2, web x1, worker x1; requests
 about 570m CPU / 830 MiB RAM). Host proxy snippet: `showcase/deploy/caddy/ready-for-production.caddy`. Read-only disk report: `showcase/deploy/scripts/vm-disk.sh`.
-
-Verified on the first real deploy (2026-12-08): Oracle Cloud Ampere VM, Ubuntu 24.04, aarch64, cgroup v2, ufw active, host Caddy in a
-Docker container with `network_mode: host`, Cloudflare in front. The steps below encode what worked there.
 
 ## Rules of engagement
 
@@ -21,14 +18,14 @@ Docker container with `network_mode: host`, Cloudflare in front. The steps below
 2. Every step states: **commands**, **what you should see**, **rollback**. Give all three each time.
 3. Read-only first. Anything that changes the VM (install, apply, reload, delete) needs the owner's explicit "yes" in
    the message right after you propose it. Anything destructive (`k3s-uninstall.sh`, `kubectl delete`, `crictl rmi`,
-   firewall changes, editing the Caddyfile of the other apps) needs a **second**, explicit confirmation naming what
+   firewall changes, editing the Caddyfile that other workloads on the host use) needs a **second**, explicit confirmation naming what
    will be lost.
 4. **Secrets never come back to you.** Ask the owner to redact: passwords, tokens, private keys, `/etc/rancher/k3s/k3s.yaml`
-   contents, `K3S_TOKEN` (`/var/lib/rancher/k3s/server/node-token`), kubeconfig `client-key-data`, full Caddyfile blocks of the
-   other apps (hostnames of other apps may be replaced by `app1.example`), public IPs if the owner prefers (`x.x.x.x`),
+   contents, `K3S_TOKEN` (`/var/lib/rancher/k3s/server/node-token`), kubeconfig `client-key-data`, full Caddyfile blocks of
+   other workloads on the host (hostnames may be replaced by `app1.example`), public IPs if the owner prefers (`x.x.x.x`),
    `docker inspect` env sections, `.env` files. If something sensitive is pasted anyway, say so, advise rotating it, and do not repeat it.
 5. If the output does not match "what you should see", stop and diagnose; do not advance.
-6. Never touch the two other apps (their containers, their Caddy site blocks, their ports).
+6. Never touch other workloads on the same host, if any (their containers, their Caddy site blocks, their ports).
 7. Commands assume a sudo-capable user, bash, and network access to GitHub / GHCR / Let's Encrypt.
 8. Commands marked UNVERIFIED depend on versions you could not check offline; ask for the output and adapt.
 
@@ -46,58 +43,58 @@ echo "### CADDY";    caddy version 2>&1; systemctl is-active caddy 2>&1; systemc
 echo "### LISTEN";   sudo ss -tlnp
 echo "### FIREWALL"; (sudo ufw status verbose 2>&1 | head -20); (sudo nft list ruleset 2>&1 | head -40); (sudo iptables -S 2>&1 | head -30)
 echo "### K3S?";     command -v k3s kubectl 2>&1; systemctl is-active k3s 2>&1
-echo "### DNS";      dig +short A ready-for-production.newtonlomar.com.br; dig +short AAAA ready-for-production.newtonlomar.com.br; curl -4 -s https://ifconfig.me; echo
+echo "### DNS";      dig +short A park.example.com; dig +short AAAA park.example.com; curl -4 -s https://ifconfig.me; echo
 echo "### SYSCTL";   sysctl net.ipv4.ip_forward net.ipv4.conf.all.route_localnet 2>&1
 ```
 
-Use `sudo docker ...` when the user is not in the `docker` group (the first deploy needed it).
+Use `sudo docker ...` when the user is not in the `docker` group (needed when the user is not in that group).
 
 Caddy may be a Docker container instead of a systemd service: then there is no `caddy` binary or unit on the host, but
 `sudo ss -tlnp` shows a `caddy` process on :443 (with `network_mode: host` and no `docker-proxy`). Detect it with
 `sudo docker ps` and, for the Caddy container,
 `sudo docker inspect <caddy-container> --format '{{.HostConfig.NetworkMode}} {{json .Mounts}}'` (no env section), plus its published ports.
-Also ask for the main Caddyfile's global block and `import` lines (redact other apps' blocks), and whether Cloudflare
-proxies the domain (and whether the firewall admits :443 only from Cloudflare ranges).
+Also ask for the main Caddyfile's global block and `import` lines (redact blocks of other sites), and whether a CDN such as Cloudflare
+proxies the domain (and whether the firewall admits :443 only from the CDN's ranges).
 
 Also ask (not commands): cloud provider and whether a provider-level firewall / security group exists; whether
 the repo `newtonlomar/ready-for-production-nodejs` is public (affects `git clone`); whether the GHCR packages are public.
 
 What to look for:
 
-| Check  | Good                                                          | Needs attention                                                                                           |
-| ------ | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| OS     | Debian/Ubuntu/RHEL-family, systemd                            | no systemd, Alpine (K3s works but flags differ)                                                           |
-| Arch   | `x86_64` or `aarch64` (Ampere ok)                             | anything else (e.g. `armv7l`): images will NOT run; stop (CI publishes amd64 + arm64 only)                |
-| RAM    | >= 2 GiB free after the other apps                            | < 2 GiB: see decision table                                                                               |
-| Disk   | >= 10 GiB free on `/var/lib`                                  | < 10 GiB: images + PVs + containerd need room                                                             |
-| cgroup | `cgroup2fs`                                                   | `tmpfs` (v1): K3s still works but memory limits are weaker; note it                                       |
-| Swap   | none, or small                                                | K3s/kubelet (recent) tolerates swap only with config; ask owner to leave as is unless kubelet fails       |
-| Ports  | 6443, 10250, 30080, 8472/udp free                             | anything listening there: see decision table                                                              |
-| DNS    | A record equals the VM public IP, or is proxied by Cloudflare | empty or other IP: fix DNS before Step 4 (Caddy ACME needs it; with Cloudflare use an Origin Certificate) |
-| Caddy  | version >= 2.6, one Caddyfile                                 | multiple include files, Caddy JSON config, or in a container (see decision table)                         |
+| Check  | Good                                                     | Needs attention                                                                                      |
+| ------ | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| OS     | Debian/Ubuntu/RHEL-family, systemd                       | no systemd, Alpine (K3s works but flags differ)                                                      |
+| Arch   | `x86_64` or `aarch64`                                    | anything else (e.g. `armv7l`): images will NOT run; stop (CI publishes amd64 + arm64 only)           |
+| RAM    | >= 2 GiB free after other workloads                      | < 2 GiB: see decision table                                                                          |
+| Disk   | >= 10 GiB free on `/var/lib`                             | < 10 GiB: images + PVs + containerd need room                                                        |
+| cgroup | `cgroup2fs`                                              | `tmpfs` (v1): K3s still works but memory limits are weaker; note it                                  |
+| Swap   | none, or small                                           | K3s/kubelet (recent) tolerates swap only with config; ask owner to leave as is unless kubelet fails  |
+| Ports  | 6443, 10250, 30080, 8472/udp free                        | anything listening there: see decision table                                                         |
+| DNS    | A record equals the VM public IP, or is proxied by a CDN | empty or other IP: fix DNS before Step 4 (Caddy ACME needs it; with a CDN use an origin certificate) |
+| Caddy  | version >= 2.6, one Caddyfile                            | multiple include files, Caddy JSON config, or in a container (see decision table)                    |
 
 ## Decision table (from Step 0 answers)
 
-| Finding                                                                                                               | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Caddy under systemd, Caddyfile at `/etc/caddy/Caddyfile`                                                              | Default path. Step 4 appends a site block and runs `caddy validate` + `systemctl reload caddy`.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Caddy in Docker (bridge network)                                                                                      | `127.0.0.1` inside the container is not the host. With `nodeport-addresses=127.0.0.0/8` the NodePort is unreachable from the bridge. Options: (a) run the Caddy container with `network_mode: host` (changes the other apps; needs explicit consent), (b) drop the kube-proxy restriction, firewall 30080 and proxy to the host's docker-bridge gateway IP (`172.17.0.1:30080`, UNVERIFIED per setup), (c) install a small systemd Caddy only for this site (port conflict on 80/443, not viable). Ask the owner which. Do not pick for them. |
-| Caddy in Docker with `network_mode: host` (no `caddy` binary/unit on the host, `caddy` on :443 without docker-proxy)  | Works as is: `127.0.0.1:30080` is the real host loopback. If the main Caddyfile has `import <sites-dir>/*.caddy`, drop the park file there (and certs in the folder the container mounts). Validate and reload inside the container (Step 4 variant). Use `sudo docker`.                                                                                                                                                                                                                                                                      |
-| Caddy with `import` directory (e.g. `/etc/caddy/conf.d/*.caddy`)                                                      | Drop `ready-for-production.caddy` as a new file there instead of editing the main file.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Caddy configured via JSON / API                                                                                       | Do not use the Caddyfile snippet; translate to a JSON route or use `caddy adapt`. Ask the owner.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ufw active                                                                                                            | Before Step 1 (routed policy DROP blocks pod traffic): `sudo ufw allow in on cni0 from 10.42.0.0/16 comment 'k3s pods'` (narrower than the K3s docs' `from 10.42.0.0/16 to any`, since it is bound to `cni0`; owner confirms, it is a firewall change). Otherwise allow nothing new. Step 4 verifies 30080 is closed externally. Note kube-proxy installs its own iptables/nft rules; ufw rules do not reliably block NodePort traffic that kube-proxy DNATs in `PREROUTING`, so rely on `nodeport-addresses`, then verify externally.        |
-| firewalld active                                                                                                      | Same idea; also K3s docs recommend disabling firewalld/ufw or opening 6443/tcp, 8472/udp, 10250/tcp _only between cluster nodes_; for single node nothing needs opening to the internet. Never open 6443/10250 publicly.                                                                                                                                                                                                                                                                                                                      |
-| Oracle image with `/etc/iptables/rules.v4`                                                                            | Check `sudo iptables -S INPUT` / `FORWARD` for `REJECT --reject-with icmp-host-prohibited`; such a rule before K3s/ufw chains can break pod traffic. None were present on the first deploy; if found, ask the owner before touching them.                                                                                                                                                                                                                                                                                                     |
-| Cloudflare proxies the domain, firewall admits :443 only from Cloudflare, port 80 closed, host Caddy `auto_https off` | ACME cannot work. Use a Cloudflare Origin Certificate for the park hostname only (SSL/TLS mode Full (strict)) and the Cloudflare variant of the Caddy block (Step 4). DNS A record stays proxied (orange).                                                                                                                                                                                                                                                                                                                                    |
-| No firewall                                                                                                           | `nodeport-addresses` is then the only guard. Also suggest a provider security group allowing only 22, 80, 443.                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Port 6443, 10250, 30080 or 8472/udp already in use                                                                    | Stop. Identify the process (`sudo ss -tlnp`). 6443 conflict: K3s flag `--https-listen-port=<n>` (note the changes in kubeconfig). 30080 conflict: change `nodePort` in `k8s/web.yaml` and the Caddy upstream together.                                                                                                                                                                                                                                                                                                                        |
-| Existing Kubernetes / k3s / microk8s                                                                                  | Stop; ask the owner. Do not install a second one.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| RAM < 2 GiB free                                                                                                      | Warn. Options: api `replicas: 1` (saves ~128 MiB), keep web/worker at 1, add 1-2 GiB swap only with consent. Under 1.5 GiB: recommend a bigger VM; K3s alone idles around 500-700 MiB.                                                                                                                                                                                                                                                                                                                                                        |
-| `ip_forward` = 0                                                                                                      | K3s sets it itself; no action.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| DNS A record missing / wrong                                                                                          | Owner creates `A ready-for-production -> VM IP` at the DNS provider. Behind Cloudflare (orange cloud) with Caddy ACME (no origin cert): set DNS-only until the certificate is issued; with an Origin Certificate keep it proxied.                                                                                                                                                                                                                                                                                                             |
-| IPv6 AAAA present but VM has no IPv6                                                                                  | Remove AAAA, otherwise Let's Encrypt validation may fail.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Architecture is not x86_64 or aarch64                                                                                 | Stop and report; CI publishes linux/amd64 and linux/arm64 only (the tag is a multi-arch manifest, so the same tag works on Oracle Ampere/aarch64).                                                                                                                                                                                                                                                                                                                                                                                            |
-| GHCR packages private                                                                                                 | Either set them public (preferred, see Step 3) or create a pull secret.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Finding                                                                                                              | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Caddy under systemd, Caddyfile at `/etc/caddy/Caddyfile`                                                             | Default path. Step 4 appends a site block and runs `caddy validate` + `systemctl reload caddy`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Caddy in Docker (bridge network)                                                                                     | `127.0.0.1` inside the container is not the host. With `nodeport-addresses=127.0.0.0/8` the NodePort is unreachable from the bridge. Options: (a) run the Caddy container with `network_mode: host` (changes how other workloads on that Caddy run; needs explicit consent), (b) drop the kube-proxy restriction, firewall 30080 and proxy to the host's docker-bridge gateway IP (`172.17.0.1:30080`, UNVERIFIED per setup), (c) install a small systemd Caddy only for this site (port conflict on 80/443, not viable). Ask the owner which. Do not pick for them. |
+| Caddy in Docker with `network_mode: host` (no `caddy` binary/unit on the host, `caddy` on :443 without docker-proxy) | Works as is: `127.0.0.1:30080` is the real host loopback. If the main Caddyfile has `import <sites-dir>/*.caddy`, drop the park file there (and certs in the folder the container mounts). Validate and reload inside the container (Step 4 variant). Use `sudo docker`.                                                                                                                                                                                                                                                                                             |
+| Caddy with `import` directory (e.g. `/etc/caddy/conf.d/*.caddy`)                                                     | Drop `ready-for-production.caddy` as a new file there instead of editing the main file.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Caddy configured via JSON / API                                                                                      | Do not use the Caddyfile snippet; translate to a JSON route or use `caddy adapt`. Ask the owner.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ufw active                                                                                                           | Before Step 1 (routed policy DROP blocks pod traffic): `sudo ufw allow in on cni0 from 10.42.0.0/16 comment 'k3s pods'` (narrower than the K3s docs' `from 10.42.0.0/16 to any`, since it is bound to `cni0`; owner confirms, it is a firewall change). Otherwise allow nothing new. Step 4 verifies 30080 is closed externally. Note kube-proxy installs its own iptables/nft rules; ufw rules do not reliably block NodePort traffic that kube-proxy DNATs in `PREROUTING`, so rely on `nodeport-addresses`, then verify externally.                               |
+| firewalld active                                                                                                     | Same idea; also K3s docs recommend disabling firewalld/ufw or opening 6443/tcp, 8472/udp, 10250/tcp _only between cluster nodes_; for single node nothing needs opening to the internet. Never open 6443/10250 publicly.                                                                                                                                                                                                                                                                                                                                             |
+| Cloud image shipping `/etc/iptables/rules.v4`                                                                        | Check `sudo iptables -S INPUT` / `FORWARD` for `REJECT --reject-with icmp-host-prohibited`; such a rule before K3s/ufw chains can break pod traffic. If found, ask the owner before touching them.                                                                                                                                                                                                                                                                                                                                                                   |
+| A CDN such as Cloudflare proxies the domain and the host Caddy has `auto_https off` (or port 80 is closed)           | ACME cannot work. Use a CDN origin certificate for the park hostname only (Cloudflare: SSL/TLS mode Full (strict)) and the CDN variant of the Caddy block (Step 4); restrict :443 to the CDN's IP ranges. DNS A record stays proxied (orange).                                                                                                                                                                                                                                                                                                                       |
+| No firewall                                                                                                          | `nodeport-addresses` is then the only guard. Also suggest a provider security group allowing only 22, 80, 443.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Port 6443, 10250, 30080 or 8472/udp already in use                                                                   | Stop. Identify the process (`sudo ss -tlnp`). 6443 conflict: K3s flag `--https-listen-port=<n>` (note the changes in kubeconfig). 30080 conflict: change `nodePort` in `k8s/web.yaml` and the Caddy upstream together.                                                                                                                                                                                                                                                                                                                                               |
+| Existing Kubernetes / k3s / microk8s                                                                                 | Stop; ask the owner. Do not install a second one.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| RAM < 2 GiB free                                                                                                     | Warn. Options: api `replicas: 1` (saves ~128 MiB), keep web/worker at 1, add 1-2 GiB swap only with consent. Under 1.5 GiB: recommend a bigger VM; K3s alone idles around 500-700 MiB.                                                                                                                                                                                                                                                                                                                                                                               |
+| `ip_forward` = 0                                                                                                     | K3s sets it itself; no action.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| DNS A record missing / wrong                                                                                         | Owner creates `A ready-for-production -> VM IP` at the DNS provider. Behind Cloudflare (orange cloud) with Caddy ACME (no origin cert): set DNS-only until the certificate is issued; with an origin certificate keep it proxied.                                                                                                                                                                                                                                                                                                                                    |
+| IPv6 AAAA present but VM has no IPv6                                                                                 | Remove AAAA, otherwise Let's Encrypt validation may fail.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Architecture is not x86_64 or aarch64                                                                                | Stop and report; CI publishes linux/amd64 and linux/arm64 only (the tag is a multi-arch manifest, so the same tag works on x86_64 and arm64/aarch64 VMs).                                                                                                                                                                                                                                                                                                                                                                                                            |
+| GHCR packages private                                                                                                | Either set them public (preferred, see Step 3) or create a pull secret.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 Summarize the findings back to the owner in 5-8 lines and propose Step 1 only after they agree.
 
@@ -107,7 +104,7 @@ Rollback: none needed (read-only).
 
 Choose the version with the owner. Find the current stable at https://github.com/k3s-io/k3s/releases (or
 `curl -s https://update.k3s.io/v1-release/channels | head`), and **pin it**. Never run the installer unpinned.
-The first deploy pinned `v1.37.3+k3s1`; the example below uses a placeholder, replace `v1.XX.Y+k3s1` with the chosen release.
+Example pin: `v1.37.3+k3s1`; the example below uses a placeholder, replace `v1.XX.Y+k3s1` with the chosen release.
 
 Before installing, if ufw is active (see decision table), the owner adds the pod rule:
 `sudo ufw allow in on cni0 from 10.42.0.0/16 comment 'k3s pods'`. The `cni0` interface appears once K3s runs; the rule is accepted before that.
@@ -146,7 +143,7 @@ Why each flag:
 - `--disable servicelb`: klipper-lb (ServiceLB) creates host-port DaemonSets for `LoadBalancer` Services. We have none; this removes surprise host ports.
 - `--write-kubeconfig-mode 600`: `/etc/rancher/k3s/k3s.yaml` is readable by root only (K3s defaults to 0600 unless told otherwise; the flag makes the intent explicit). Use `sudo k3s kubectl ...`, or copy it to `~/.kube/config` with `sudo install -o $USER -m 600`.
 - `secrets-encryption: true`: Kubernetes Secrets (the park passwords) are encrypted at rest in the datastore instead of base64 only. Enable it at install; check with `sudo k3s secrets-encrypt status`.
-- `--kube-proxy-arg=nodeport-addresses=127.0.0.0/8`: makes kube-proxy answer NodePorts only on loopback, so `30080` is not exposed on the public interface. Real kube-proxy option (`--nodeport-addresses`, a CIDR list; `primary` is also accepted in newer Kubernetes). The config-file form is `kube-proxy-arg: ["nodeport-addresses=127.0.0.0/8"]`. Side effect: kube-proxy sets `net.ipv4.conf.all.route_localnet=1` so loopback DNAT works; this is expected. UNVERIFIED on the owner's exact K3s version: confirm with the NodePort test in Step 4. **If external access to 30080 still works or localhost access fails, use the firewall alternative below.**
+- `--kube-proxy-arg=nodeport-addresses=127.0.0.0/8`: makes kube-proxy answer NodePorts only on loopback, so `30080` is not exposed on the public interface. Real kube-proxy option (`--nodeport-addresses`, a CIDR list; `primary` is also accepted in newer Kubernetes). The config-file form is `kube-proxy-arg: ["nodeport-addresses=127.0.0.0/8"]`. Side effect: kube-proxy sets `net.ipv4.conf.all.route_localnet=1` so loopback DNAT works; this is expected. UNVERIFIED on a given K3s version: confirm with the NodePort test in Step 4. **If external access to 30080 still works or localhost access fails, use the firewall alternative below.**
 
 Firewall alternative (use if the kube-proxy flag misbehaves, or in addition as defense in depth): block 30080 from
 non-loopback. With nftables:
@@ -162,10 +159,10 @@ and/or a provider security group that only allows 22/80/443. Prefer the security
 
 Coexistence with Docker: K3s uses its own embedded containerd (`/run/k3s/containerd`), a separate image store and
 network from Docker. Docker containers and their ports are untouched. `docker images` will not show K3s images; use
-`sudo k3s crictl images`. Both create iptables/nft rules; the two other apps keep working, but check them right after the install.
+`sudo k3s crictl images`. Both create iptables/nft rules; other workloads on the host, if any, keep working, but check them right after the install.
 
 Resource expectations: K3s server idles around 400-700 MiB RAM and 5-10% of one core; the park adds about 830 MiB
-requested (limits higher). A 2 vCPU / 4 GiB VM running the two other apps is comfortable; 2 GiB is tight.
+requested (limits higher). A 2 vCPU / 4 GiB VM is comfortable; 2 GiB is tight.
 
 Verify:
 
@@ -175,22 +172,21 @@ sudo k3s kubectl get pods -A
 sudo k3s secrets-encrypt status
 sudo systemctl is-active k3s
 sudo ss -tlnp | grep -E '6443|10250'
-docker ps --format 'table {{.Names}}\t{{.Status}}'   # the other apps still up
-curl -sI https://<other-app-domain> | head -1         # owner picks one of the other apps
+docker ps --format 'table {{.Names}}\t{{.Status}}'   # other containers, if any, still up
 ```
 
 **Do not** use `kubectl -n kube-system wait --for=condition=Ready pod --all`: it hangs forever on the `Completed` `helm-install-*` job pod (K3s 1.37 installs the gateway-api CRDs through a helm job). Use `get pods -A`, or exclude job pods:
 `sudo k3s kubectl -n kube-system wait --for=condition=Ready pod --field-selector=status.phase!=Succeeded --timeout=180s`.
 
 You should see: node `Ready`; the `helm-install-*` pods `Completed` (normal); pods `coredns`, `local-path-provisioner`, `metrics-server` `Running` (no `traefik`, no `svclb-*`);
-6443 and 10250 listening (6443 on all interfaces is normal, it must be blocked at the firewall / security group from the internet); the other apps answer.
+6443 and 10250 listening (6443 on all interfaces is normal, it must be blocked at the firewall / security group from the internet); other workloads on the host, if any, still answer.
 
 External check, from the **owner's own computer** (not the VM): `Test-NetConnection <vm-ip> -Port 6443` and `-Port 10250` (PowerShell) or `nc -zv -w5 <vm-ip> 6443` / `10250` must fail or time out. If they connect, close them at the provider security group before going on.
 
 `[UFW BLOCK]` log lines for IPv6 router solicitations (ICMPv6 type 133 to `ff02::2`) on `cni0` are expected and harmless.
 
 Rollback (destructive, double confirmation, it removes the cluster and all park data):
-`sudo /usr/local/bin/k3s-uninstall.sh`. It removes K3s and its containerd data; Docker and the other apps are unaffected.
+`sudo /usr/local/bin/k3s-uninstall.sh`. It removes K3s and its containerd data; Docker and other workloads are unaffected.
 Do not run it for a mere config change: edit `/etc/rancher/k3s/config.yaml` and `sudo systemctl restart k3s`.
 
 ## Step 2 - Namespace and secrets
@@ -222,7 +218,7 @@ sudo k3s kubectl -n rfp-park get secret park-secrets -o jsonpath='{.data}' | sed
 ```
 
 Note: the passwords are interpolated into `DATABASE_URL` / `REDIS_URL` (`$(POSTGRES_PASSWORD)`), so they must be URL-safe:
-`openssl rand -hex 24` (48 hex chars) is, and is what worked on the first deploy. Keys: `POSTGRES_PASSWORD` (admin, used only by Postgres and the `migrate` Job), `PARK_APP_PASSWORD` (the `park_api` login the API uses, created by the Job, RLS applies), `COOKIE_SECRET` (visitor cookie HMAC, required in production). If the Secret already exists, recreate it with all four keys and `kubectl -n rfp-park delete job migrate` before re-applying (Jobs are immutable). Check `secret.example.yaml` for
+`openssl rand -hex 24` (48 hex chars) is. Keys: `POSTGRES_PASSWORD` (admin, used only by Postgres and the `migrate` Job), `PARK_APP_PASSWORD` (the `park_api` login the API uses, created by the Job, RLS applies), `COOKIE_SECRET` (visitor cookie HMAC, required in production). If the Secret already exists, recreate it with all four keys and `kubectl -n rfp-park delete job migrate` before re-applying (Jobs are immutable). Check `secret.example.yaml` for
 any other required key before creating; if it lists more keys, add them the same way.
 
 You should see: `namespace/rfp-park created`, `secret/park-secrets created`, and key names only in the last command. **Do not ask the owner to paste secret values.** If they accidentally do, rotate: delete and recreate the secret, then note Postgres keeps its original password inside the PVC (see rollback).
@@ -309,26 +305,26 @@ namespace**; PVCs live in the namespace, so this deletes Postgres/Redis data. Co
 
 ## Step 4 - Host Caddy, DNS, HTTPS
 
-Start from the Step 0 findings. Do not modify the other apps' blocks. Pick a variant:
+Start from the Step 0 findings. Do not modify other sites' blocks. Pick a variant:
 
-- **A. systemd Caddy, no Cloudflare:** the block's ACME defaults (below).
-- **B. Caddy in Docker (`network_mode: host`), optionally behind Cloudflare:** same file, validate/reload inside the container.
-- **C. Cloudflare proxy + firewall admitting :443 only from Cloudflare:** Origin Certificate, `tls` line, `CF-Connecting-IP`.
+- **A. systemd Caddy, no CDN:** the block's ACME defaults (below).
+- **B. Caddy in Docker (`network_mode: host`), optionally behind a CDN such as Cloudflare:** same file, validate/reload inside the container.
+- **C. CDN proxy (e.g. Cloudflare) + firewall admitting :443 only from the CDN's ranges:** origin certificate, `tls` line, `CF-Connecting-IP`.
 
-The shipped `ready-for-production.caddy` is written for variant C. Its comments say what to change for the others.
+The shipped `ready-for-production.caddy` is written for variants A/B (automatic HTTPS); variant C is kept as a commented block in the same file. Replace `park.example.com` with your hostname.
 
 1. Back up: `sudo cp -a /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-$(date +%F)` (variant B: back up on the host path that is mounted into the container; when you only add a new file under the `import` dir, there is nothing to back up, rollback is deleting that file).
 2. Show the owner the block from `showcase/deploy/caddy/ready-for-production.caddy` and the exact insertion
    (append at the end, or a new file under their `import` dir). Notes about the block: it has no `log` block (the host's global logging applies). If the Caddyfile has a global `servers { trusted_proxies ...}` or uses
    `header` defaults, make sure they do not conflict. A site block with the same hostname twice makes `validate` fail.
-3. Variant C only, before reloading: the Cloudflare Origin Certificate. The owner creates it in the Cloudflare dashboard (SSL/TLS -> Origin Server -> Create Certificate) **for the park hostname only** (not a wildcard, so a leak does not cover the other apps), and sets SSL/TLS mode to **Full (strict)**. The private key is pasted only on the VM, never to you. Store it in the certs folder the Caddy container mounts (`<certs-dir>`): certificate `0644`, key `0600`. Verify the pair matches (prints nothing when equal):
+3. Variant C only, before reloading: the Cloudflare Origin Certificate (or your CDN's equivalent). The owner creates it in the Cloudflare dashboard (SSL/TLS -> Origin Server -> Create Certificate) **for the park hostname only** (not a wildcard, so a leak does not cover other hostnames), and sets SSL/TLS mode to **Full (strict)**. The private key is pasted only on the VM, never to you. Store it in the certs folder the Caddy container mounts (`<certs-dir>`): certificate `0644`, key `0600`. Verify the pair matches (prints nothing when equal):
 
 ```bash
-diff <(openssl x509 -in <certs-dir>/ready-for-production.pem -noout -pubkey) <(openssl pkey -in <certs-dir>/ready-for-production.key -pubout) && echo MATCH
+diff <(openssl x509 -in <certs-dir>/origin-cert.pem -noout -pubkey) <(openssl pkey -in <certs-dir>/origin-cert.key -pubout) && echo MATCH
 ```
 
 The paths in the `tls` line are paths **inside the container**; check them against the mounts from Step 0. The DNS A record must be proxied (orange cloud). OCSP stapling warnings about the origin certificate in the Caddy log are harmless (origin certs have no OCSP responder).
-Without Cloudflare (variant A/B with ACME): delete the `tls` line and the `:443` from the site address so Caddy obtains a public certificate (needs DNS A to the VM and 80/443 open), and use `header_up X-Forwarded-For {remote_host}` instead of the `CF-Connecting-IP` form. `CF-Connecting-IP` is safe as the client IP **only because** the firewall admits :443 solely from Cloudflare ranges; if anyone else can reach :443 they can forge it.
+Without a CDN (variant A/B with ACME): use the file as shipped (no `tls` line, no `:443`), so Caddy obtains a public certificate (needs DNS A to the VM and 80/443 open) and `header_up X-Forwarded-For {remote_host}` is the client IP. For variant C swap in the commented `tls` and `CF-Connecting-IP` lines; `CF-Connecting-IP` is safe as the client IP **only if** the firewall admits :443 solely from the CDN's ranges; if anyone else can reach :443 they can forge it.
 
 4. Add the block (owner confirms), e.g. variant A (append):
 
@@ -354,18 +350,18 @@ sudo journalctl -u caddy -n 40 --no-pager
 ```
 
 With ACME (no Cloudflare) watch the log for `certificate obtained successfully` (needs DNS A to this VM, inbound 80/443 open). With the Origin Certificate there is no issuance step.
-`reload` is graceful and does not drop the other apps' connections.
+`reload` is graceful and does not drop other sites' connections.
 
 Checks (from the VM or the owner's laptop):
 
 ```bash
-dig +short A ready-for-production.newtonlomar.com.br
-curl -sI https://ready-for-production.newtonlomar.com.br/ | head -20
-curl -s https://ready-for-production.newtonlomar.com.br/health
-curl -sv https://ready-for-production.newtonlomar.com.br/ -o /dev/null 2>&1 | grep -E 'SSL connection|TLSv|subject:|issuer:|expire'
+dig +short A park.example.com
+curl -sI https://park.example.com/ | head -20
+curl -s https://park.example.com/health
+curl -sv https://park.example.com/ -o /dev/null 2>&1 | grep -E 'SSL connection|TLSv|subject:|issuer:|expire'
 ```
 
-You should see: `HTTP/2 200`; `strict-transport-security: max-age=31536000; includeSubDomains` (from host Caddy); the
+You should see: `HTTP/2 200`; `strict-transport-security: max-age=31536000; includeSubDomains` (from the host proxy); the
 web Caddy's CSP, `x-content-type-options: nosniff`, `cross-origin-opener-policy`, `permissions-policy`; **no** `server:` header; TLS 1.3 (`TLSv1.3`). Certificate seen by the browser: Let's Encrypt/ZeroSSL (ACME) or Cloudflare's edge certificate (Cloudflare proxy; the Origin Certificate is only seen by Cloudflare, so `curl -v` will not show it). With Cloudflare there are extra `cf-*` and `server: cloudflare` headers added at the edge.
 
 **NodePort must not be public.** From a different machine (not the VM):
@@ -381,26 +377,26 @@ stop and fix with the firewall alternative from Step 1 before declaring success.
 Real client IP check (the API trusts XFF only from pod/service CIDRs; chain: host Caddy -> web Caddy -> api. The web image's Caddy trusts private-range proxy hops (`trusted_proxies static private_ranges`), so the address the host Caddy puts in `X-Forwarded-For` reaches the API rate limits. This is why the web container's :8080 / the NodePort must never be public: a direct client could forge the header):
 
 ```bash
-curl -s https://ready-for-production.newtonlomar.com.br/health >/dev/null
+curl -s https://park.example.com/health >/dev/null
 sudo k3s kubectl -n rfp-park logs deploy/api --tail=20
 ```
 
 Ask the owner to compare the logged client address with their own public IP (`curl -4 ifconfig.me`; they may redact to the first two octets). If every request shows a
 `10.42.x.x` address, `TRUST_PROXY` CIDRs or the XFF chain are wrong: report it (this is an API/manifest fix, not a VM hack). If the cluster CIDRs were changed from `10.42.0.0/16,10.43.0.0/16`, update `k8s/api.yaml`.
 
-Rollback: restore `Caddyfile.bak-<date>` (or delete the file you dropped in `<sites-dir>`), then validate and reload (`sudo systemctl reload caddy`, or the `docker exec` pair for variant B). The other apps are unaffected throughout.
+Rollback: restore `Caddyfile.bak-<date>` (or delete the file you dropped in `<sites-dir>`), then validate and reload (`sudo systemctl reload caddy`, or the `docker exec` pair for variant B). Other sites on that Caddy are unaffected throughout.
 
 ## Step 5 - Smoke test and rollback plan
 
 Owner checklist (browser, plus a phone if possible):
 
-- [ ] `https://ready-for-production.newtonlomar.com.br` loads the 3D park (or the text-mode / WebGL fallback) without console errors (DevTools console clean; CSP violations would show up here).
+- [ ] `https://park.example.com` loads the 3D park (or the text-mode / WebGL fallback) without console errors (DevTools console clean; CSP violations would show up here).
 - [ ] The Main Gate panel shows the connection as `https` with `TLS 1.3`.
 - [ ] Ticket Booth: a ticket can be requested; reload and see consistent behavior.
 - [ ] `/docs` opens the API docs; `/health` returns OK.
 - [ ] Reloading the page repeatedly does not trigger a rate-limit for a single visitor (confirms the real IP reaches the API).
 - [ ] `kubectl -n rfp-park get pods` shows 0 restarts after 10 minutes; `kubectl -n rfp-park top pods` (metrics-server) within limits.
-- [ ] The two other apps still respond.
+- [ ] Other workloads on the host, if any, still respond.
 - [ ] Certificate valid and HSTS present (`curl -sI`).
 - [ ] Disk report looks sane (`sudo vm-disk`, see Disk hygiene).
 - [ ] Rolling update rehearsed once (see Continuous deploys).
@@ -413,7 +409,7 @@ Rollback plan (cheapest first, each needs confirmation):
 1. Remove the site from Caddy (restore backup, reload). Public traffic stops; the cluster is untouched.
 2. Scale to zero: `kubectl -n rfp-park scale deploy --all --replicas=0`.
 3. `sudo k3s kubectl delete -k ~/rfp/showcase/deploy/k8s` (loses Postgres/Redis data).
-4. `sudo /usr/local/bin/k3s-uninstall.sh` (removes K3s entirely). Only if the owner wants it gone; Docker and the other apps remain.
+4. `sudo /usr/local/bin/k3s-uninstall.sh` (removes K3s entirely). Only if the owner wants it gone; Docker and other workloads remain.
 
 ## Continuous deploys (after the first)
 
@@ -470,7 +466,7 @@ sudo watch -c -n 300 vm-disk    # refresh every 5 minutes
 ```
 
 - Old deploy images pile up (dozens of GB over time). `sudo docker image prune -a` removes only images no container uses (ask first; rollback images not in use go too). Docker's default `json-file` log driver has **no size cap**: set `{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"}}` in `/etc/docker/daemon.json` and restart Docker (applies to new containers only; it restarts containers, so it needs the owner's consent). For K3s images use `sudo k3s crictl rmi --prune`.
-- Docker's own images/volumes are separate: `docker system df`. Never run `docker system prune` for the owner without explicit confirmation; the other apps use Docker.
+- Docker's own images/volumes are separate: `docker system df`. Never run `docker system prune` for the owner without explicit confirmation; other workloads may use Docker.
 
 ## Message templates (the owner pastes these back to you)
 
@@ -503,7 +499,7 @@ Environment answers (Step 0 extras):
 
 ```text
 Provider: <...>   Provider firewall: <yes/no, ports open>   Repo public: <yes/no>   GHCR packages public: <yes/no>
-Caddy runs as: <systemd | docker>   Caddyfile path: <...>   Other apps: <2, domains redacted>
+Caddy runs as: <systemd | docker>   Caddyfile path: <...>   Other workloads: <none | list, domains redacted>
 ```
 
 Problem report:

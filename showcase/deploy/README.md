@@ -52,10 +52,13 @@ Images are referenced as `rfp-park-{web,api,worker}` in the manifests and rewrit
 Requests total about 570m CPU and 830 MiB; limits are set on every container.
 
 Host proxy: `caddy/ready-for-production.caddy` (preferred) or `nginx/ready-for-production.conf` (certbot notes inside).
-The Caddy file is written for a host Caddy behind Cloudflare (Origin Certificate, SSL mode Full (strict), `CF-Connecting-IP` as
-client IP; safe only while the firewall admits :443 from Cloudflare alone). Without Cloudflare, drop the `tls` line and use
-`{remote_host}`. The host Caddy may be a Docker container with `network_mode: host`: drop the file into its `import` folder and
-validate/reload inside the container. Images are multi-arch (amd64 + arm64), so Oracle Ampere VMs work.
+Replace `park.example.com` with your hostname. By default the Caddy file uses automatic HTTPS and `{remote_host}` as client IP.
+If you put a CDN such as Cloudflare in front, a commented variant in the file shows the origin-certificate `tls` line and
+`CF-Connecting-IP` as client IP (safe only while the firewall admits :443 from the CDN's ranges alone). The host Caddy may be a
+Docker container with `network_mode: host`: drop the file into its `import` folder and validate/reload inside the container.
+Images are multi-arch (amd64 + arm64), so x86_64 and arm64 (aarch64) VMs both work.
+
+Set `CORS_ORIGINS` in `k8s/api.yaml` to your own public origin (it currently holds the demo's origin).
 
 To roll out a new tag: `git checkout -- showcase/deploy/k8s/kustomization.yaml && git pull --ff-only`, re-pin the tags, `apply -k`,
 then `rollout status` for api/web/worker (old pods leave only after the new ones are Ready).

@@ -5,10 +5,8 @@ Par LLM: ../LLMs/DEPLOY.md — mantenha ambos sincronizados.
 Você roda os comandos na VM, cola a saída aqui, e o Claude confere e manda o próximo passo. Nada destrutivo acontece sem
 você confirmar por escrito.
 
-**Destino:** K3s (1 nó) na sua VM, com o Caddy do host (systemd ou container Docker, com ou sem Cloudflare na frente) fazendo HTTPS para `ready-for-production.newtonlomar.com.br` e
-encaminhando para `127.0.0.1:30080`. As imagens vêm do GHCR (`ghcr.io/newtonlomar/rfp-park-{api,worker,web}`) e são multi-arquitetura (`linux/amd64` e `linux/arm64`), então funcionam em VM x86_64 e aarch64 (Oracle Ampere); outras arquiteturas: pare e avise.
-
-Validado no primeiro deploy real (2026-12-08): VM Oracle Ampere, Ubuntu 24.04, aarch64, cgroup v2, ufw ativo, Caddy do host em container Docker com `network_mode: host`, Cloudflare na frente.
+**Destino:** K3s (1 nó) na sua VM, com o Caddy do host (systemd ou container Docker, com ou sem uma CDN como a Cloudflare na frente) fazendo HTTPS para o seu hostname (`park.example.com` abaixo) e
+encaminhando para `127.0.0.1:30080`. As imagens vêm do GHCR (`ghcr.io/newtonlomar/rfp-park-{api,worker,web}`) e são multi-arquitetura (`linux/amd64` e `linux/arm64`), então funcionam em VM x86_64 e arm64 (aarch64); outras arquiteturas: pare e avise.
 
 ## Fluxo
 
@@ -25,28 +23,26 @@ flowchart LR
   end
 ```
 
-## Status dos passos
+## Os passos
 
-| Passo | O que acontece                                                                                                                            | Risco                                     | Status          |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------- |
-| 0     | Coleta de infos (SO, RAM, Docker, Caddy, portas, DNS)                                                                                     | 🟢 só leitura                             | ✅ feito        |
-| 1     | Regra do ufw para os pods, K3s fixado (`v1.37.3+k3s1`), secrets criptografados, sem Traefik, NodePort só em loopback                      | 🟡 muda a VM (Docker e apps seguem)       | ✅ feito        |
-| 2     | Cria namespace e 4 secrets (`openssl rand -hex`): admin do Postgres, usuário da API, Redis e chave do cookie (valores nunca vão pro chat) | 🟡 cria recursos                          | ✅ feito        |
-| 3     | Aplica manifests com imagens `sha-<curto>`                                                                                                | 🟡 sobe Postgres, Redis, API, web, worker | ✅ feito        |
-| 4     | Bloco do Caddy (validate + reload, no container se for Docker), certificado (Let's Encrypt ou Origin Certificate da Cloudflare), HTTPS    | 🟠 mexe no Caddyfile (com backup)         | ✅ feito        |
-| 5     | Smoke test, rollout de nova tag e plano de rollback                                                                                       | 🟢 leitura                                | 🔄 em andamento |
-
-Passo 5 em andamento: smoke test no navegador e um rolling update de ensaio. Disco: instale o `vm-disk` (veja abaixo).
+| Passo | O que acontece                                                                                                                            | Risco                                     |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 0     | Coleta de infos (SO, RAM, Docker, Caddy, portas, DNS)                                                                                     | 🟢 só leitura                             |
+| 1     | Regra do ufw para os pods, K3s fixado (ex.: `v1.37.3+k3s1`), secrets criptografados, sem Traefik, NodePort só em loopback                 | 🟡 muda a VM (Docker e apps seguem)       |
+| 2     | Cria namespace e 4 secrets (`openssl rand -hex`): admin do Postgres, usuário da API, Redis e chave do cookie (valores nunca vão pro chat) | 🟡 cria recursos                          |
+| 3     | Aplica manifests com imagens `sha-<curto>`                                                                                                | 🟡 sobe Postgres, Redis, API, web, worker |
+| 4     | Bloco do Caddy (validate + reload, no container se for Docker), certificado (Let's Encrypt ou origin certificate da CDN), HTTPS           | 🟠 mexe no Caddyfile (com backup)         |
+| 5     | Smoke test, rollout de nova tag e plano de rollback. Disco: instale o `vm-disk` (veja abaixo)                                             | 🟢 leitura                                |
 
 Legenda: 🟢 seguro, 🟡 altera a VM mas reversível, 🟠 atenção, 🔴 destrutivo (sempre com confirmação explícita).
 
-## O que aprendemos no primeiro deploy
+## Dicas e armadilhas comuns
 
 - **`sudo docker`**: se você não está no grupo `docker`, use `sudo docker ...` no Passo 0.
 - **Caddy em container** com `network_mode: host`: não há binário/serviço `caddy` no host, mas o `ss -tlnp` mostra `caddy` na 443 sem `docker-proxy`. Aí `127.0.0.1:30080` funciona; coloque o arquivo do parque na pasta do `import` e valide/recarregue **dentro do container**:
   `sudo docker exec <caddy> caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo docker exec <caddy> caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`
-- **Cloudflare na frente** (firewall só deixa a 443 para IPs da Cloudflare, porta 80 fechada, `auto_https off`): use um **Origin Certificate** só para o hostname do parque (modo SSL **Full (strict)**), `.pem` com 0644 e `.key` com 0600 na pasta de certificados que o container monta. Confira o par: `diff <(openssl x509 -in X.pem -noout -pubkey) <(openssl pkey -in X.key -pubout)`. DNS A proxied (nuvem laranja). O IP do visitante vem de `header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}`, seguro **só porque** o firewall admite apenas a Cloudflare na 443. Sem Cloudflare: Caddy com ACME e `{remote_host}`. Avisos de OCSP stapling do origin cert são inofensivos.
-- **ufw** com política de roteamento DROP: antes do K3s, `sudo ufw allow in on cni0 from 10.42.0.0/16 comment 'k3s pods'` (mais estreita que a dos docs do K3s, presa à interface `cni0`). Ruído `[UFW BLOCK]` de IPv6 (ICMPv6 tipo 133, `ff02::2`) em `cni0` é normal. Em imagens Oracle, confira se `/etc/iptables/rules.v4` tem `REJECT` em INPUT/FORWARD.
+- **Com uma CDN como a Cloudflare na frente** (e o Caddy do host com `auto_https off` ou porta 80 fechada): use um **Origin Certificate** só para o hostname do parque (na Cloudflare, modo SSL **Full (strict)**), `.pem` com 0644 e `.key` com 0600 na pasta de certificados que o container monta, e restrinja a 443 às faixas de IP da CDN no firewall. Confira o par: `diff <(openssl x509 -in X.pem -noout -pubkey) <(openssl pkey -in X.key -pubout)`. DNS A proxied (nuvem laranja). O IP do visitante vem de `header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}`, seguro **só se** o firewall admitir apenas a CDN na 443. Sem CDN: Caddy com ACME e `{remote_host}` (o arquivo `caddy/ready-for-production.caddy` já vem assim, com a variante da CDN comentada). Avisos de OCSP stapling do origin cert são inofensivos.
+- **ufw** com política de roteamento DROP: antes do K3s, `sudo ufw allow in on cni0 from 10.42.0.0/16 comment 'k3s pods'` (mais estreita que a dos docs do K3s, presa à interface `cni0`). Ruído `[UFW BLOCK]` de IPv6 (ICMPv6 tipo 133, `ff02::2`) em `cni0` é normal. Algumas imagens de nuvem trazem `/etc/iptables/rules.v4` com regras `REJECT`: confira `INPUT`/`FORWARD`.
 - **K3s**: `/etc/rancher/k3s/config.yaml` com `write-kubeconfig-mode: "0600"`, `secrets-encryption: true` (secrets criptografados em repouso), `disable: [traefik, servicelb]` e `nodeport-addresses=127.0.0.0/8`. O instalador volta logo após `[INFO] systemd: Starting k3s`: isso é sucesso, não travou.
 - **Não use** `kubectl -n kube-system wait --for=condition=Ready pod --all`: trava por causa do pod `Completed` do job `helm-install-*`. Use `kubectl get pods -A` ou `--field-selector=status.phase!=Succeeded`.
 - **Teste de fora**, no seu computador: `Test-NetConnection <ip-da-vm> -Port 6443` (e 10250) no PowerShell, ou `nc -zv -w5 <ip-da-vm> 6443`. Tem que falhar/estourar o tempo.
@@ -81,9 +77,9 @@ Imagens antigas de deploy acumulam (dezenas de GB): `docker image prune -a` remo
 
 ## Regras
 
-- **Nunca cole senhas, tokens, chaves, `k3s.yaml`, `node-token`** ou o Caddyfile completo dos outros apps. Troque por `***`.
+- **Nunca cole senhas, tokens, chaves, `k3s.yaml`, `node-token`** ou o Caddyfile completo de outros sites no mesmo host. Troque por `***`.
 - Cada passo vem com "o que você deve ver" e "como desfazer".
-- Os outros dois apps não são tocados.
+- Outras cargas no mesmo host, se houver, não são tocadas.
 
 ## Comece agora: Passo 0 (só leitura)
 
@@ -99,7 +95,7 @@ echo "### CADDY";    caddy version 2>&1; systemctl is-active caddy 2>&1; systemc
 echo "### LISTEN";   sudo ss -tlnp
 echo "### FIREWALL"; (sudo ufw status verbose 2>&1 | head -20); (sudo nft list ruleset 2>&1 | head -40); (sudo iptables -S 2>&1 | head -30)
 echo "### K3S?";     command -v k3s kubectl 2>&1; systemctl is-active k3s 2>&1
-echo "### DNS";      dig +short A ready-for-production.newtonlomar.com.br; dig +short AAAA ready-for-production.newtonlomar.com.br; curl -4 -s https://ifconfig.me; echo
+echo "### DNS";      dig +short A park.example.com; dig +short AAAA park.example.com; curl -4 -s https://ifconfig.me; echo
 echo "### SYSCTL";   sysctl net.ipv4.ip_forward net.ipv4.conf.all.route_localnet 2>&1
 ```
 

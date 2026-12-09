@@ -89,8 +89,7 @@ showcase/
 
 ## 6. Deployment
 
-- Target: user's single VM (Docker installed, Caddy already serving 2 other apps). Domain
-  `ready-for-production.newtonlomar.com.br`.
+- Target: a single VM (Docker installed, a host Caddy or nginx terminating TLS). Example domain `park.example.com`.
 - K3s single node with Traefik disabled; Caddy on the host terminates TLS and reverse-proxies to a K3s NodePort
   bound to 127.0.0.1. Nginx config provided as an alternative.
 - Lightweight images: `node:24-alpine` pinned by version, `postgres:17-alpine`, `redis:7-alpine`, Umami official.
@@ -109,7 +108,7 @@ showcase/
   visitor as a lesson. Private key only in a K8s Secret.
 - Control Tower reads pods through a ServiceAccount limited to `get/list pods` in its namespace; output whitelisted
   (name, phase, ready, restarts, age). Container Dock exposes no env or secrets.
-- CSP strict (no inline scripts), HSTS at Caddy, Helmet on API, CORS allowlist = the site origin only.
+- CSP strict (no inline scripts), HSTS (`max-age=31536000; includeSubDomains`) at the host proxy, Helmet on API, CORS allowlist = the site origin only.
 - Containers: non-root, read-only root FS, `cap_drop: ALL`, `no-new-privileges`, resource limits.
 - No secrets in Git, images or the web bundle. `npm ci --ignore-scripts`, audit gates in CI.
 
