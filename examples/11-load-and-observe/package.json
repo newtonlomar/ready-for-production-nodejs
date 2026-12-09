@@ -9,6 +9,6 @@
     "test:coverage": "NODE_OPTIONS=--experimental-vm-modules jest --coverage"
   },
   "devDependencies": {
-    "@types/node": "26.4.0"
+    "@types/node": "26.6.11"
   }
 }
