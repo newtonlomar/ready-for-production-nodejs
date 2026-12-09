@@ -108,6 +108,7 @@ suite('Redis stations (PostgreSQL + Redis)', () => {
     await request(app).get('/api/v1/popcorn/leaderboard').expect(200);
     const saved = await request(app)
       .put('/api/v1/lockers/me')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', as(alice))
       .send({ nickname: 'Alice', carColor: '#ffb3a7' })
       .expect(200);
@@ -144,7 +145,10 @@ suite('Redis stations (PostgreSQL + Redis)', () => {
       expect(response.headers['x-cache']).toBe('BYPASS');
       expect(popcornResponseSchema.parse(response.body).data.length).toBeGreaterThan(0);
       await request(down).get('/ready').expect(503);
-      await request(down).post('/api/v1/turnstile/pass').expect(503); // fails closed
+      await request(down)
+        .post('/api/v1/turnstile/pass')
+        .set('Origin', 'http://localhost:5173')
+        .expect(503); // fails closed
       await request(down).get('/api/v1/gate').expect(200); // global limiter fails open
     } finally {
       await unreachable.close();
@@ -155,12 +159,14 @@ suite('Redis stations (PostgreSQL + Redis)', () => {
     for (let pass = 1; pass <= 5; pass += 1) {
       const ok = await request(app)
         .post('/api/v1/turnstile/pass')
+        .set('Origin', 'http://localhost:5173')
         .set('Cookie', as(alice))
         .expect(200);
       expect(turnstilePassResponseSchema.parse(ok.body).remaining).toBe(5 - pass);
     }
     const blocked = await request(app)
       .post('/api/v1/turnstile/pass')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', as(alice))
       .expect(429);
     expect(blocked.headers['retry-after']).toMatch(/^([1-9]|10)$/);
