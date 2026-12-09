@@ -424,7 +424,7 @@ export const ptBR: Messages = {
       passText: 'Restam {n} nesta janela. A janela reinicia em {s} s.',
       blockedTitle: '429 Too Many Requests',
       blockedText:
-        'A catraca deixa passar {limit} pessoas a cada {window} segundos por visitante, e você usou todas. Tente de novo em {n} s.',
+        'A catraca deixa passar {limit} pessoas a cada {window} segundos por visitante, e você usou todas. Tente de novo em {n}\u00a0s.',
       reopened: 'A janela reiniciou: a catraca abriu de novo.',
       gameTitle: 'Mini-game',
       game: 'Passe 5 vezes e tente uma 6ª.',

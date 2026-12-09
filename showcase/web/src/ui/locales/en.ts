@@ -439,7 +439,7 @@ export const en = {
       passText: '{n} left in this window. The window resets in {s} s.',
       blockedTitle: '429 Too Many Requests',
       blockedText:
-        'The turnstile lets {limit} people through per {window} seconds for each visitor, and you used them all. Try again in {n} s.',
+        'The turnstile lets {limit} people through per {window} seconds for each visitor, and you used them all. Try again in {n}\u00a0s.',
       reopened: 'The window reset: the turnstile is open again.',
       gameTitle: 'Mini-game',
       game: 'Get through 5 times, then try a 6th.',
