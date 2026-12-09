@@ -14,17 +14,20 @@ BEGIN
   END IF;
 END $$;
 
+REVOKE ALL ON projects FROM PUBLIC;
 GRANT SELECT, INSERT ON projects TO app_user;
 
 ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE projects FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS tenant_members_read_projects ON projects;
 CREATE POLICY tenant_members_read_projects ON projects
   FOR SELECT
-  USING (tenant_id = current_setting('app.tenant_id', true));
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
 
+DROP POLICY IF EXISTS tenant_members_write_projects ON projects;
 CREATE POLICY tenant_members_write_projects ON projects
   FOR INSERT
-  WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), ''));
 
 COMMIT;
