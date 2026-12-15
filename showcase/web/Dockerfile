@@ -11,7 +11,7 @@ COPY showcase/web showcase/web
 RUN npm run build -w @rfp-park/web
 
 # Rebuild Caddy with a patched golang.org/x/net (CVE-2026-78661); upstream v2.11.9 ships v0.60.0.
-FROM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS caddy
+FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS caddy
 ENV CGO_ENABLED=0
 RUN go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.7
 RUN XCADDY_GO_BUILD_FLAGS='-trimpath -ldflags "-s -w"' \
