@@ -7,11 +7,11 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@tanstack/query-core": "5.102.8",
-    "@tanstack/router-core": "1.171.27",
-    "astro": "7.4.14"
+    "@tanstack/query-core": "5.108.7",
+    "@tanstack/router-core": "1.172.0",
+    "astro": "7.5.1"
   },
   "devDependencies": {
-    "@types/node": "26.4.0"
+    "@types/node": "26.6.12"
   }
 }
