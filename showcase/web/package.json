@@ -14,10 +14,10 @@
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests"
   },
   "dependencies": {
-    "three": "0.187.0"
+    "three": "0.188.0"
   },
   "devDependencies": {
-    "@types/three": "0.187.0",
-    "vite": "8.4.2"
+    "@types/three": "0.188.0",
+    "vite": "8.4.6"
   }
 }
